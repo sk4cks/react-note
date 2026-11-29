@@ -19,7 +19,14 @@ const OnboardingForm = ({
       </p>
 
       {/* 아이디와 시작 */}
-      <Form onSubmit = {(e) => e.preventDefault()}>
+      <Form
+        onSubmit = {(e) => {
+          e.preventDefault();
+          if (!isSubmitting) {
+            handleSubmit();
+          }
+        }}
+      >
         <Form.Group className="mb-3">
           <Form.Label>User ID</Form.Label>
           <Form.Control
@@ -32,8 +39,7 @@ const OnboardingForm = ({
         </Form.Group>
 
         <Button
-          type="button"
-          onClick = {handleSubmit}
+          type="submit"
           variant="primary"
           className="w-100"
           disabled = {isSubmitting}
