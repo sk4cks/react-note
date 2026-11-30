@@ -45,6 +45,11 @@ const authAPI = {
     return saveTokenFromResponse(response);
   },
 
+  /** 로그인 계정과 메일함 탈퇴. */
+  withdraw: async () => {
+    return httpClient.post("/api/auth/withdraw");
+  },
+
   /** SNS 콜백 authorization_code의 토큰 교환. */
   exchangeToken: async ({ code, codeVerifier, redirectUri }) => {
     const response = await httpClient.post("/api/auth/token", {

@@ -6,6 +6,7 @@ import HomeRedirect from "./HomeRedirect";
 import RequireAuth from "./RequireAuth";
 import NotFoundView from "../views/errors/NotFoundView";
 import Layout from "../layout/Layout";
+import AccountView from "../views/account/AccountView";
 
 export const router = createBrowserRouter([
   { path: "/", element: <HomeRedirect /> },
@@ -14,7 +15,10 @@ export const router = createBrowserRouter([
     children: [
       {
         element: <RequireAuth />,
-        children: [...MailRoutes],
+        children: [
+          ...MailRoutes,
+          { path: "account", element: <AccountView /> },
+        ],
       },
     ],
   },

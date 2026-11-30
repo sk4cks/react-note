@@ -1,0 +1,103 @@
+import { Button, Container, Form } from "react-bootstrap";
+
+const PROVIDER_LABEL = {
+  LOCAL: "로컬",
+  GOOGLE: "Google",
+  KAKAO: "Kakao",
+  NAVER: "Naver",
+};
+
+/** 내 계정 정보, 로컬 비밀번호 변경, 탈퇴. */
+const Account = ({
+  account, // 아이디·메일·로그인 방식
+  currentPassword, // 현재 비밀번호
+  setCurrentPassword, // 현재 비밀번호 수정
+  newPassword, // 새 비밀번호
+  setNewPassword, // 새 비밀번호 수정
+  confirmPassword, // 새 비밀번호 확인
+  setConfirmPassword, // 확인 수정
+  isSaving, // 비밀번호 변경 요청 중
+  handlePasswordSubmit, // 비밀번호 변경
+  isWithdrawing, // 탈퇴 요청 중
+  handleWithdraw, // 계정과 메일함 탈퇴
+}) => {
+  const isLocal = account?.authProvider === "LOCAL";
+
+  return (
+    <Container style = {{ maxWidth: "480px", marginTop: "40px" }}>
+
+      {/* 계정 */}
+      <h2>내 계정</h2>
+      <dl className="mt-4">
+        <dt>아이디</dt>
+        <dd>{account?.userId}</dd>
+        <dt className="mt-3">메일 주소</dt>
+        <dd>{account?.mailAddress}</dd>
+        <dt className="mt-3">로그인</dt>
+        <dd>{PROVIDER_LABEL[account?.authProvider] ?? account?.authProvider}</dd>
+      </dl>
+
+      {/* 로컬 비밀번호 */}
+      {isLocal && (
+        <Form
+          className="mt-4"
+          onSubmit = {(e) => {
+            e.preventDefault();
+            if (!isSaving) {
+              handlePasswordSubmit();
+            }
+          }}
+        >
+          <h3 className="h5">비밀번호 변경</h3>
+          <Form.Group className="mb-3">
+            <Form.Label>현재 비밀번호</Form.Label>
+            <Form.Control
+              type="password"
+              value = {currentPassword}
+              onChange = {(e) => setCurrentPassword(e.target.value)}
+              autoComplete="current-password"
+            />
+          </Form.Group>
+          <Form.Group className="mb-3">
+            <Form.Label>새 비밀번호</Form.Label>
+            <Form.Control
+              type="password"
+              value = {newPassword}
+              onChange = {(e) => setNewPassword(e.target.value)}
+              autoComplete="new-password"
+            />
+          </Form.Group>
+          <Form.Group className="mb-3">
+            <Form.Label>새 비밀번호 확인</Form.Label>
+            <Form.Control
+              type="password"
+              value = {confirmPassword}
+              onChange = {(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
+            />
+          </Form.Group>
+          <Button type="submit" variant="primary" disabled = {isSaving}>
+            {isSaving ? "변경 중…" : "비밀번호 변경"}
+          </Button>
+        </Form>
+      )}
+
+      {/* 탈퇴 */}
+      <hr className="my-4" />
+      <h3 className="h5">탈퇴</h3>
+      <p className="text-muted small">
+        탈퇴하면 계정과 메일함이 삭제됩니다.
+      </p>
+      <Button
+        type="button"
+        variant="outline-danger"
+        disabled = {isWithdrawing}
+        onClick = {handleWithdraw}
+      >
+        {isWithdrawing ? "탈퇴 중…" : "탈퇴"}
+      </Button>
+    </Container>
+  );
+};
+
+export default Account;

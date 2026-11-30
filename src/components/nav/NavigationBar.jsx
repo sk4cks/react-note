@@ -22,6 +22,9 @@ const NavigationBar = ({
             {isLoggedIn && (
               <Nav.Link onClick = {() => navigate("/mail")}>Mail</Nav.Link>
             )}
+            {isLoggedIn && (
+              <Nav.Link onClick = {() => navigate("/account")}>내 계정</Nav.Link>
+            )}
           </Nav>
 
           {/* 로그인·로그아웃 */}
