@@ -9,6 +9,14 @@ const userAPI = {
   getAccount: () =>
     httpClient.get("/api/account"),
 
+  /** 프로필 사진 data URL 조회. */
+  getProfileImage: () =>
+    httpClient.get("/api/account/profile-image"),
+
+  /** 프로필 사진 저장. */
+  saveProfileImage: (image) =>
+    httpClient.post("/api/account/profile-image", { image }),
+
   /** 로컬 비밀번호와 메일함 비밀번호 변경. */
   changePassword: ({ currentPassword, newPassword }) =>
     httpClient.post("/api/account/password", { currentPassword, newPassword }),

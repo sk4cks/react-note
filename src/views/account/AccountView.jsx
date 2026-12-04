@@ -1,4 +1,4 @@
-/** 내 계정. 로그인 > 상단 내 계정. */
+/** 내 계정. 로그인 > 프로필 > 계정정보. */
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API } from "@/api";
@@ -8,6 +8,8 @@ import Account from "../../components/account/Account";
 const AccountView = () => {
   const navigate = useNavigate();
   const [account, setAccount] = useState(null);
+  const [profileImage, setProfileImage] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -31,10 +33,77 @@ const AccountView = () => {
         }
       });
 
+    API.userAPI
+      .getProfileImage()
+      .then((response) => {
+        if (!cancelled) {
+          setProfileImage(response.data.image || "");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setProfileImage("");
+        }
+      });
+
     return () => {
       cancelled = true;
     };
   }, []);
+
+  /** 고른 사진을 줄여 프로필로 저장. */
+  const handlePhotoChange = (file) => {
+    if (!file.type.startsWith("image/")) {
+      alert("사진 파일만 등록할 수 있습니다.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => {
+      alert("사진을 읽지 못했습니다.");
+    };
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => {
+        alert("사진을 읽지 못했습니다.");
+      };
+      img.onload = async () => {
+        const maxEdge = 160;
+        const scale = Math.min(maxEdge / img.width, maxEdge / img.height, 1);
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d");
+
+        if (!context) {
+          alert("사진을 읽지 못했습니다.");
+          return;
+        }
+
+        context.drawImage(img, 0, 0, width, height);
+        const image = canvas.toDataURL("image/jpeg", 0.85);
+
+        setIsUploading(true);
+
+        try {
+          await API.userAPI.saveProfileImage(image);
+          setProfileImage(image);
+          window.dispatchEvent(new CustomEvent("profile-image-changed", { detail: image }));
+
+        } catch (error) {
+          console.error(error);
+          alert(error.response?.data?.message || "프로필 사진 등록에 실패했습니다.");
+
+        } finally {
+          setIsUploading(false);
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
 
   /** 로컬 비밀번호와 메일함 비밀번호를 함께 변경. */
   const handlePasswordSubmit = async () => {
@@ -94,6 +163,9 @@ const AccountView = () => {
   return (
     <Account
       account = {account}
+      profileImage = {profileImage}
+      isUploading = {isUploading}
+      handlePhotoChange = {handlePhotoChange}
       currentPassword = {currentPassword}
       setCurrentPassword = {setCurrentPassword}
       newPassword = {newPassword}

@@ -7,9 +7,12 @@ const PROVIDER_LABEL = {
   NAVER: "Naver",
 };
 
-/** 내 계정 정보, 로컬 비밀번호 변경, 탈퇴. */
+/** 내 계정 정보, 프로필 사진, 로컬 비밀번호 변경, 탈퇴. */
 const Account = ({
   account, // 아이디·메일·로그인 방식
+  profileImage, // 프로필 사진 data URL
+  isUploading, // 사진 등록 중
+  handlePhotoChange, // 사진 파일 등록
   currentPassword, // 현재 비밀번호
   setCurrentPassword, // 현재 비밀번호 수정
   newPassword, // 새 비밀번호
@@ -26,8 +29,45 @@ const Account = ({
   return (
     <Container style = {{ maxWidth: "480px", marginTop: "40px" }}>
 
-      {/* 계정 */}
       <h2>내 계정</h2>
+
+      {/* 프로필 사진 */}
+      <div className="d-flex align-items-center gap-3 mt-4">
+        {profileImage ? (
+          <img
+            src = {profileImage}
+            alt=""
+            className="rounded-circle"
+            style = {{ width: 72, height: 72, objectFit: "cover" }}
+          />
+        ) : (
+          <span
+            className="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center"
+            style = {{ width: 72, height: 72, fontSize: 28 }}
+          >
+            {(account?.userId || "?").slice(0, 1).toUpperCase()}
+          </span>
+        )}
+        <div>
+          <Form.Label htmlFor="profile-image">프로필 사진</Form.Label>
+          <Form.Control
+            id="profile-image"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled = {isUploading}
+            onChange = {(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+
+              if (file) {
+                handlePhotoChange(file);
+              }
+            }}
+          />
+        </div>
+      </div>
+
+      {/* 계정 */}
       <dl className="mt-4">
         <dt>아이디</dt>
         <dd>{account?.userId}</dd>
