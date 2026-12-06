@@ -49,6 +49,7 @@ const NavigationBarView = () => {
         setProfileImage("");
       });
 
+    // 프로필 사진 조회. 실패해도 로그인은 유지.
     API.userAPI.getProfileImage()
       .then((response) => {
         if (!cancelled) {

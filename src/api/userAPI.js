@@ -13,13 +13,9 @@ const userAPI = {
   getProfileImage: () =>
     httpClient.get("/api/account/profile-image"),
 
-  /** 프로필 사진 저장. */
-  saveProfileImage: (image) =>
-    httpClient.post("/api/account/profile-image", { image }),
-
-  /** 로컬 비밀번호와 메일함 비밀번호 변경. */
-  changePassword: ({ currentPassword, newPassword }) =>
-    httpClient.post("/api/account/password", { currentPassword, newPassword }),
+  /** 입력된 사진과 비밀번호 저장. 빈 값은 유지. */
+  saveAccount: ({ image, originName, currentPassword, newPassword }) =>
+    httpClient.post("/api/account", { image, originName, currentPassword, newPassword }),
 };
 
 export { userAPI };

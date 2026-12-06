@@ -9,7 +9,8 @@ const AccountView = () => {
   const navigate = useNavigate();
   const [account, setAccount] = useState(null);
   const [profileImage, setProfileImage] = useState("");
-  const [isUploading, setIsUploading] = useState(false);
+  const [originName, setOriginName] = useState("");
+  const [photoDirty, setPhotoDirty] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -33,6 +34,7 @@ const AccountView = () => {
         }
       });
 
+    // 프로필 사진 조회. 실패하면 빈 사진.
     API.userAPI
       .getProfileImage()
       .then((response) => {
@@ -51,7 +53,7 @@ const AccountView = () => {
     };
   }, []);
 
-  /** 고른 사진을 줄여 프로필로 저장. */
+  /** 고른 사진을 줄여 화면에 표시. */
   const handlePhotoChange = (file) => {
     if (!file.type.startsWith("image/")) {
       alert("사진 파일만 등록할 수 있습니다.");
@@ -67,7 +69,7 @@ const AccountView = () => {
       img.onerror = () => {
         alert("사진을 읽지 못했습니다.");
       };
-      img.onload = async () => {
+      img.onload = () => {
         const maxEdge = 160;
         const scale = Math.min(maxEdge / img.width, maxEdge / img.height, 1);
         const width = Math.max(1, Math.round(img.width * scale));
@@ -83,41 +85,36 @@ const AccountView = () => {
         }
 
         context.drawImage(img, 0, 0, width, height);
-        const image = canvas.toDataURL("image/jpeg", 0.85);
-
-        setIsUploading(true);
-
-        try {
-          await API.userAPI.saveProfileImage(image);
-          setProfileImage(image);
-          window.dispatchEvent(new CustomEvent("profile-image-changed", { detail: image }));
-
-        } catch (error) {
-          console.error(error);
-          alert(error.response?.data?.message || "프로필 사진 등록에 실패했습니다.");
-
-        } finally {
-          setIsUploading(false);
-        }
+        setProfileImage(canvas.toDataURL("image/jpeg", 0.85));
+        setOriginName(file.name);
+        setPhotoDirty(true);
       };
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
   };
 
-  /** 로컬 비밀번호와 메일함 비밀번호를 함께 변경. */
-  const handlePasswordSubmit = async () => {
-    if (!currentPassword || !newPassword) {
+  /** 바뀐 사진과 입력된 비밀번호 저장. */
+  const handleSave = async () => {
+    const passwordTouched = account?.authProvider === "LOCAL"
+      && (currentPassword || newPassword || confirmPassword);
+
+    if (!photoDirty && !passwordTouched) {
+      alert("변경된 내용이 없습니다.");
+      return;
+    }
+
+    if (passwordTouched && (!currentPassword || !newPassword)) {
       alert("비밀번호를 입력해 주세요.");
       return;
     }
 
-    if (newPassword.length < 4) {
+    if (passwordTouched && newPassword.length < 4) {
       alert("비밀번호는 4자 이상이어야 합니다.");
       return;
     }
 
-    if (newPassword !== confirmPassword) {
+    if (passwordTouched && newPassword !== confirmPassword) {
       alert("새 비밀번호가 일치하지 않습니다.");
       return;
     }
@@ -125,15 +122,29 @@ const AccountView = () => {
     setIsSaving(true);
 
     try {
-      await API.userAPI.changePassword({ currentPassword, newPassword });
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      alert("비밀번호를 변경했습니다.");
+      await API.userAPI.saveAccount({
+        image: photoDirty ? profileImage : null,
+        originName: photoDirty ? originName : null,
+        currentPassword: passwordTouched ? currentPassword : null,
+        newPassword: passwordTouched ? newPassword : null,
+      });
+
+      if (photoDirty) {
+        window.dispatchEvent(new CustomEvent("profile-image-changed", { detail: profileImage }));
+        setPhotoDirty(false);
+      }
+
+      if (passwordTouched) {
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      }
+
+      alert("저장했습니다.");
 
     } catch (error) {
       console.error(error);
-      alert(error.response?.data?.message || "비밀번호 변경에 실패했습니다.");
+      alert(error.response?.data?.message || "저장에 실패했습니다.");
 
     } finally {
       setIsSaving(false);
@@ -164,7 +175,6 @@ const AccountView = () => {
     <Account
       account = {account}
       profileImage = {profileImage}
-      isUploading = {isUploading}
       handlePhotoChange = {handlePhotoChange}
       currentPassword = {currentPassword}
       setCurrentPassword = {setCurrentPassword}
@@ -173,7 +183,7 @@ const AccountView = () => {
       confirmPassword = {confirmPassword}
       setConfirmPassword = {setConfirmPassword}
       isSaving = {isSaving}
-      handlePasswordSubmit = {handlePasswordSubmit}
+      handleSave = {handleSave}
       isWithdrawing = {isWithdrawing}
       handleWithdraw = {handleWithdraw}
     />

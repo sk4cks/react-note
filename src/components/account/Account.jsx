@@ -11,16 +11,15 @@ const PROVIDER_LABEL = {
 const Account = ({
   account, // 아이디·메일·로그인 방식
   profileImage, // 프로필 사진 data URL
-  isUploading, // 사진 등록 중
-  handlePhotoChange, // 사진 파일 등록
+  handlePhotoChange, // 사진 파일 선택
   currentPassword, // 현재 비밀번호
   setCurrentPassword, // 현재 비밀번호 수정
   newPassword, // 새 비밀번호
   setNewPassword, // 새 비밀번호 수정
   confirmPassword, // 새 비밀번호 확인
   setConfirmPassword, // 확인 수정
-  isSaving, // 비밀번호 변경 요청 중
-  handlePasswordSubmit, // 비밀번호 변경
+  isSaving, // 저장 요청 중
+  handleSave, // 사진·비밀번호 저장
   isWithdrawing, // 탈퇴 요청 중
   handleWithdraw, // 계정과 메일함 탈퇴
 }) => {
@@ -54,7 +53,7 @@ const Account = ({
             id="profile-image"
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            disabled = {isUploading}
+            disabled = {isSaving}
             onChange = {(e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
@@ -77,50 +76,52 @@ const Account = ({
         <dd>{PROVIDER_LABEL[account?.authProvider] ?? account?.authProvider}</dd>
       </dl>
 
-      {/* 로컬 비밀번호 */}
-      {isLocal && (
-        <Form
-          className="mt-4"
-          onSubmit = {(e) => {
-            e.preventDefault();
-            if (!isSaving) {
-              handlePasswordSubmit();
-            }
-          }}
-        >
-          <h3 className="h5">비밀번호 변경</h3>
-          <Form.Group className="mb-3">
-            <Form.Label>현재 비밀번호</Form.Label>
-            <Form.Control
-              type="password"
-              value = {currentPassword}
-              onChange = {(e) => setCurrentPassword(e.target.value)}
-              autoComplete="current-password"
-            />
-          </Form.Group>
-          <Form.Group className="mb-3">
-            <Form.Label>새 비밀번호</Form.Label>
-            <Form.Control
-              type="password"
-              value = {newPassword}
-              onChange = {(e) => setNewPassword(e.target.value)}
-              autoComplete="new-password"
-            />
-          </Form.Group>
-          <Form.Group className="mb-3">
-            <Form.Label>새 비밀번호 확인</Form.Label>
-            <Form.Control
-              type="password"
-              value = {confirmPassword}
-              onChange = {(e) => setConfirmPassword(e.target.value)}
-              autoComplete="new-password"
-            />
-          </Form.Group>
-          <Button type="submit" variant="primary" disabled = {isSaving}>
-            {isSaving ? "변경 중…" : "비밀번호 변경"}
-          </Button>
-        </Form>
-      )}
+      {/* 저장 */}
+      <Form
+        className="mt-4"
+        onSubmit = {(e) => {
+          e.preventDefault();
+          if (!isSaving) {
+            handleSave();
+          }
+        }}
+      >
+        {isLocal && (
+          <div>
+            <h3 className="h5">비밀번호 변경</h3>
+            <Form.Group className="mb-3">
+              <Form.Label>현재 비밀번호</Form.Label>
+              <Form.Control
+                type="password"
+                value = {currentPassword}
+                onChange = {(e) => setCurrentPassword(e.target.value)}
+                autoComplete="current-password"
+              />
+            </Form.Group>
+            <Form.Group className="mb-3">
+              <Form.Label>새 비밀번호</Form.Label>
+              <Form.Control
+                type="password"
+                value = {newPassword}
+                onChange = {(e) => setNewPassword(e.target.value)}
+                autoComplete="new-password"
+              />
+            </Form.Group>
+            <Form.Group className="mb-3">
+              <Form.Label>새 비밀번호 확인</Form.Label>
+              <Form.Control
+                type="password"
+                value = {confirmPassword}
+                onChange = {(e) => setConfirmPassword(e.target.value)}
+                autoComplete="new-password"
+              />
+            </Form.Group>
+          </div>
+        )}
+        <Button type="submit" variant="primary" disabled = {isSaving}>
+          {isSaving ? "저장 중…" : "저장"}
+        </Button>
+      </Form>
 
       {/* 탈퇴 */}
       <hr className="my-4" />
