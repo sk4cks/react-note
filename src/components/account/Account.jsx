@@ -12,6 +12,7 @@ const Account = ({
   account, // 아이디·메일·로그인 방식
   profileImage, // 프로필 사진 data URL
   handlePhotoChange, // 사진 파일 선택
+  handleRemovePhoto, // 프로필 사진 삭제 표시
   currentPassword, // 현재 비밀번호
   setCurrentPassword, // 현재 비밀번호 수정
   newPassword, // 새 비밀번호
@@ -26,59 +27,12 @@ const Account = ({
   const isLocal = account?.authProvider === "LOCAL";
 
   return (
-    <Container style = {{ maxWidth: "480px", marginTop: "40px" }}>
+    <Container className="account-page">
 
       <h2>내 계정</h2>
 
-      {/* 프로필 사진 */}
-      <div className="d-flex align-items-center gap-3 mt-4">
-        {profileImage ? (
-          <img
-            src = {profileImage}
-            alt=""
-            className="rounded-circle"
-            style = {{ width: 72, height: 72, objectFit: "cover" }}
-          />
-        ) : (
-          <span
-            className="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center"
-            style = {{ width: 72, height: 72, fontSize: 28 }}
-          >
-            {(account?.userId || "?").slice(0, 1).toUpperCase()}
-          </span>
-        )}
-        <div>
-          <Form.Label htmlFor="profile-image">프로필 사진</Form.Label>
-          <Form.Control
-            id="profile-image"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            disabled = {isSaving}
-            onChange = {(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-
-              if (file) {
-                handlePhotoChange(file);
-              }
-            }}
-          />
-        </div>
-      </div>
-
-      {/* 계정 */}
-      <dl className="mt-4">
-        <dt>아이디</dt>
-        <dd>{account?.userId}</dd>
-        <dt className="mt-3">메일 주소</dt>
-        <dd>{account?.mailAddress}</dd>
-        <dt className="mt-3">로그인</dt>
-        <dd>{PROVIDER_LABEL[account?.authProvider] ?? account?.authProvider}</dd>
-      </dl>
-
-      {/* 저장 */}
       <Form
-        className="mt-4"
+        className="account-form"
         onSubmit = {(e) => {
           e.preventDefault();
           if (!isSaving) {
@@ -86,10 +40,74 @@ const Account = ({
           }
         }}
       >
+
+        {/* 프로필 */}
+        <section className="account-card">
+          <div className="account-profile">
+            <div className="account-avatar-wrap">
+              {profileImage ? (
+                <img
+                  src = {profileImage}
+                  alt=""
+                  className="account-avatar"
+                />
+              ) : (
+                <span className="account-avatar account-avatar-fallback">
+                  {(account?.userId || "?").slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              {profileImage && (
+                <button
+                  type="button"
+                  className="account-avatar-remove"
+                  aria-label="사진 삭제"
+                  disabled = {isSaving}
+                  onClick = {handleRemovePhoto}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            <div className="account-profile-text">
+              <div className="account-profile-id">{account?.userId}</div>
+              <div className="account-profile-mail">{account?.mailAddress}</div>
+              <div className="account-profile-provider">
+                {PROVIDER_LABEL[account?.authProvider] ?? account?.authProvider}
+              </div>
+              <Button
+                as="label"
+                htmlFor="profile-image"
+                variant="outline-secondary"
+                size="sm"
+                className="account-photo-button"
+                disabled = {isSaving}
+              >
+                사진 변경
+              </Button>
+              <Form.Control
+                id="profile-image"
+                className="d-none"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled = {isSaving}
+                onChange = {(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+
+                  if (file) {
+                    handlePhotoChange(file);
+                  }
+                }}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* 비밀번호 */}
         {isLocal && (
-          <div>
-            <h3 className="h5">비밀번호 변경</h3>
-            <Form.Group className="mb-3">
+          <section className="account-card">
+            <h3>비밀번호 변경</h3>
+            <Form.Group className="account-password">
               <Form.Label>현재 비밀번호</Form.Label>
               <Form.Control
                 type="password"
@@ -98,7 +116,7 @@ const Account = ({
                 autoComplete="current-password"
               />
             </Form.Group>
-            <Form.Group className="mb-3">
+            <Form.Group className="account-password">
               <Form.Label>새 비밀번호</Form.Label>
               <Form.Control
                 type="password"
@@ -106,8 +124,11 @@ const Account = ({
                 onChange = {(e) => setNewPassword(e.target.value)}
                 autoComplete="new-password"
               />
+              <Form.Text className="text-muted">
+                8자 이상, 영문·숫자·특수문자 포함
+              </Form.Text>
             </Form.Group>
-            <Form.Group className="mb-3">
+            <Form.Group className="account-password">
               <Form.Label>새 비밀번호 확인</Form.Label>
               <Form.Control
                 type="password"
@@ -116,27 +137,30 @@ const Account = ({
                 autoComplete="new-password"
               />
             </Form.Group>
-          </div>
+          </section>
         )}
-        <Button type="submit" variant="primary" disabled = {isSaving}>
-          {isSaving ? "저장 중…" : "저장"}
-        </Button>
+
+        <div className="account-actions">
+          <Button type="submit" variant="primary" disabled = {isSaving}>
+            {isSaving ? "저장 중…" : "저장"}
+          </Button>
+        </div>
       </Form>
 
       {/* 탈퇴 */}
-      <hr className="my-4" />
-      <h3 className="h5">탈퇴</h3>
-      <p className="text-muted small">
-        탈퇴하면 계정과 메일함이 삭제됩니다.
-      </p>
-      <Button
-        type="button"
-        variant="outline-danger"
-        disabled = {isWithdrawing}
-        onClick = {handleWithdraw}
-      >
-        {isWithdrawing ? "탈퇴 중…" : "탈퇴"}
-      </Button>
+      <section className="account-card account-withdraw">
+        <h3>탈퇴</h3>
+        <p>탈퇴하면 계정과 메일함이 삭제됩니다.</p>
+        <Button
+          type="button"
+          variant="outline-danger"
+          size="sm"
+          disabled = {isWithdrawing}
+          onClick = {handleWithdraw}
+        >
+          {isWithdrawing ? "탈퇴 중…" : "탈퇴"}
+        </Button>
+      </section>
     </Container>
   );
 };

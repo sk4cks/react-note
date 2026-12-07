@@ -76,7 +76,7 @@ const RegisterForm = ({
               onChange = {(e) =>
                 setUserInfo((prev) => ({ ...prev, password: e.target.value }))
               }
-              placeholder="4자 이상"
+              placeholder="8자 이상, 영문·숫자·특수문자"
               autoComplete="new-password"
             />
           </div>

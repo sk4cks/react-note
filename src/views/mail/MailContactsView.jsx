@@ -129,6 +129,10 @@ const MailContactsView = () => {
 
   /** 개인 연락처 삭제. */
   const handleDeleteContact = async (id) => {
+    if (!window.confirm("연락처를 삭제할까요?")) {
+      return;
+    }
+
     try {
       await API.contactAPI.deleteContact(id);
       await load();
@@ -315,6 +319,10 @@ const MailContactsView = () => {
       !selectedGroup.owned &&
       !!myUserId &&
       revoked?.sharedWithUserId === myUserId; // 공유받은 그룹에서 나가는지
+
+    if (!window.confirm(leaving ? "공유받은 그룹에서 나갈까요?" : "공유를 회수할까요?")) {
+      return;
+    }
 
     try {
       await API.contactAPI.revokeShare(selectedGroup.id, shareId);

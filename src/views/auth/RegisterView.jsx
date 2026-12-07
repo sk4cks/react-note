@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API } from "@/api";
 import Register from "../../components/auth/Register";
+import { isPasswordAllowed, passwordRuleMessage } from "../../utils/passwordRule";
 
 const USER_ID_PATTERN = /^[a-zA-Z0-9_]+$/; // 영문·숫자·밑줄
 
@@ -111,8 +112,8 @@ const RegisterView = () => {
       return;
     }
 
-    if (password.length < 4) {
-      alert("비밀번호는 4자 이상이어야 합니다.");
+    if (!isPasswordAllowed(password)) {
+      alert(passwordRuleMessage);
       return;
     }
 

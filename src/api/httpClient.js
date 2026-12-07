@@ -94,14 +94,16 @@ httpClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
     const isUnauthorized = error.response?.status === 401;
+    const isWrongPassword = error.response?.data?.code === "INVALID_CREDENTIALS";
     const isRefreshCall = originalRequest?.url?.includes("/api/auth/refresh");
     const isAuthLogin = originalRequest?.url?.includes("/api/auth/login");
     const isAuthToken = originalRequest?.url?.includes("/api/auth/token");
     const isAuthLogout = originalRequest?.url?.includes("/api/auth/logout");
 
-    // 401이어도 다시 보내면 루프가 되는 로그인, 토큰 교환, refresh, 로그아웃.
+    // 401이어도 다시 보내지 않는 요청. 현재 비밀번호 오류, 로그인, 토큰 교환, refresh, 로그아웃.
     if (
       !isUnauthorized ||
+      isWrongPassword ||
       !originalRequest ||
       originalRequest._retry ||
       isRefreshCall ||

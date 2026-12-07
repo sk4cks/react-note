@@ -4,13 +4,45 @@ import { useNavigate } from "react-router-dom";
 import { API } from "@/api";
 import { clearAuth } from "@/api/httpClient.js";
 import Account from "../../components/account/Account";
+import { isPasswordAllowed, passwordRuleMessage } from "../../utils/passwordRule";
+
+/** 저장 실패 응답에서 사용자가 볼 문구 조회. */
+const accountErrorMessage = (error) => {
+  const data = error.response?.data;
+
+  if (data?.message) {
+    return data.message;
+  }
+
+  const fieldMessage = data?.errors && Object.values(data.errors).find((value) => value);
+
+  if (fieldMessage) {
+    return fieldMessage;
+  }
+
+  if (data?.code === "INVALID_CREDENTIALS") {
+    return "현재 비밀번호가 올바르지 않습니다.";
+  }
+
+  if (data?.code === "MAILCOW_ERROR") {
+    return "메일함 비밀번호를 바꾸지 못했습니다.";
+  }
+
+  if (!error.response) {
+    return "서버에 연결하지 못했습니다.";
+  }
+
+  return "저장에 실패했습니다.";
+};
 
 const AccountView = () => {
   const navigate = useNavigate();
   const [account, setAccount] = useState(null);
   const [profileImage, setProfileImage] = useState("");
+  const [savedProfileImage, setSavedProfileImage] = useState("");
   const [originName, setOriginName] = useState("");
   const [photoDirty, setPhotoDirty] = useState(false);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -39,7 +71,9 @@ const AccountView = () => {
       .getProfileImage()
       .then((response) => {
         if (!cancelled) {
-          setProfileImage(response.data.image || "");
+          const image = response.data.image || "";
+          setProfileImage(image);
+          setSavedProfileImage(image);
         }
       })
       .catch(() => {
@@ -88,10 +122,19 @@ const AccountView = () => {
         setProfileImage(canvas.toDataURL("image/jpeg", 0.85));
         setOriginName(file.name);
         setPhotoDirty(true);
+        setPhotoRemoved(false);
       };
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
+  };
+
+  /** 고른 사진을 지우고 저장 시 서버 사진도 삭제. */
+  const handleRemovePhoto = () => {
+    setProfileImage("");
+    setOriginName("");
+    setPhotoDirty(false);
+    setPhotoRemoved(savedProfileImage !== "");
   };
 
   /** 바뀐 사진과 입력된 비밀번호 저장. */
@@ -99,23 +142,38 @@ const AccountView = () => {
     const passwordTouched = account?.authProvider === "LOCAL"
       && (currentPassword || newPassword || confirmPassword);
 
-    if (!photoDirty && !passwordTouched) {
+    if (!photoDirty && !photoRemoved && !passwordTouched) {
       alert("변경된 내용이 없습니다.");
       return;
     }
 
-    if (passwordTouched && (!currentPassword || !newPassword)) {
-      alert("비밀번호를 입력해 주세요.");
+    // 비밀번호를 바꾸면 세 칸이 비었는지 먼저 확인.
+    if (passwordTouched && !currentPassword.trim()) {
+      alert("현재 비밀번호를 입력해 주세요.");
       return;
     }
 
-    if (passwordTouched && newPassword.length < 4) {
-      alert("비밀번호는 4자 이상이어야 합니다.");
+    if (passwordTouched && !newPassword.trim()) {
+      alert("새 비밀번호를 입력해 주세요.");
+      return;
+    }
+
+    if (passwordTouched && !confirmPassword.trim()) {
+      alert("새 비밀번호 확인을 입력해 주세요.");
+      return;
+    }
+
+    if (passwordTouched && !isPasswordAllowed(newPassword)) {
+      alert(passwordRuleMessage);
       return;
     }
 
     if (passwordTouched && newPassword !== confirmPassword) {
       alert("새 비밀번호가 일치하지 않습니다.");
+      return;
+    }
+
+    if (!window.confirm("저장하시겠습니까?")) {
       return;
     }
 
@@ -127,11 +185,15 @@ const AccountView = () => {
         originName: photoDirty ? originName : null,
         currentPassword: passwordTouched ? currentPassword : null,
         newPassword: passwordTouched ? newPassword : null,
+        removeImage: photoRemoved && !photoDirty,
       });
 
-      if (photoDirty) {
-        window.dispatchEvent(new CustomEvent("profile-image-changed", { detail: profileImage }));
+      if (photoDirty || photoRemoved) {
+        const nextImage = photoDirty ? profileImage : "";
+        window.dispatchEvent(new CustomEvent("profile-image-changed", { detail: nextImage }));
+        setSavedProfileImage(nextImage);
         setPhotoDirty(false);
+        setPhotoRemoved(false);
       }
 
       if (passwordTouched) {
@@ -144,7 +206,13 @@ const AccountView = () => {
 
     } catch (error) {
       console.error(error);
-      alert(error.response?.data?.message || "저장에 실패했습니다.");
+
+      if (photoRemoved) {
+        setProfileImage(savedProfileImage);
+        setPhotoRemoved(false);
+      }
+
+      alert(accountErrorMessage(error));
 
     } finally {
       setIsSaving(false);
@@ -176,6 +244,7 @@ const AccountView = () => {
       account = {account}
       profileImage = {profileImage}
       handlePhotoChange = {handlePhotoChange}
+      handleRemovePhoto = {handleRemovePhoto}
       currentPassword = {currentPassword}
       setCurrentPassword = {setCurrentPassword}
       newPassword = {newPassword}
