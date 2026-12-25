@@ -16,6 +16,7 @@ import {
   readBlobAsAttachment,
 } from "../../utils/mailAttachment";
 import { sanitizeMailHtml } from "../../utils/sanitizeMailHtml";
+import { signatureMailHtml } from "../../utils/mailSignature";
 
 const AUTOSAVE_MS = 2000;
 const SUGGEST_MS = 450;
@@ -104,6 +105,7 @@ const MailComposeView = () => {
   const [error, setError] = useState(null); // google | generic | 서버 메시지
   const [draftId, setDraftId] = useState(draftIdFromRoute);
   const [loadingDraft, setLoadingDraft] = useState(Boolean(draftIdFromRoute));
+  const [loadingSignature, setLoadingSignature] = useState(!draftIdFromRoute);
   const [saveStatus, setSaveStatus] = useState("idle"); // idle | saving | saved | error
   const [suggestion, setSuggestion] = useState(null); // { field, text }
   const [chatMessages, setChatMessages] = useState([]); // 옆 채팅
@@ -115,6 +117,7 @@ const MailComposeView = () => {
   const draftIdRef = useRef(draftId);
   const sendingRef = useRef(sending);
   const loadingDraftRef = useRef(loadingDraft);
+  const loadingSignatureRef = useRef(loadingSignature);
   const skipSaveRef = useRef(false);
   const inFlightRef = useRef(false);
   const queuedRef = useRef(false);
@@ -133,6 +136,7 @@ const MailComposeView = () => {
   draftIdRef.current = draftId;
   sendingRef.current = sending;
   loadingDraftRef.current = loadingDraft;
+  loadingSignatureRef.current = loadingSignature;
 
   /** 작성 폼 한 칸 수정. prefix는 커서 앞 글. false면 추천 숨김. */
   const handleChange = (field, value, prefix) => {
@@ -316,7 +320,7 @@ const MailComposeView = () => {
   };
 
   saveDraftRef.current = async ({ keepalive = false } = {}) => {
-    if (skipSaveRef.current || sendingRef.current || loadingDraftRef.current) {
+    if (skipSaveRef.current || sendingRef.current || loadingDraftRef.current || loadingSignatureRef.current) {
       return null;
     }
 
@@ -492,7 +496,51 @@ const MailComposeView = () => {
   }, [draftIdFromRoute]);
 
   useEffect(() => {
-    if (loadingDraft) {
+    if (draftIdFromRoute) {
+      return;
+    }
+
+    let cancelled = false;
+
+    // 새 메일·답장에만 사용 중인 서명을 본문 아래 삽입. 초안이면 서명 삽입 생략.
+    API.userAPI
+      .getSignatures()
+      .then((response) => {
+        if (cancelled) {
+          return;
+        }
+
+        const activeSignature = (response.data ?? []).find((item) => item.active);
+        const html = signatureMailHtml(activeSignature?.body);
+
+        if (!html) {
+          return;
+        }
+
+        setForm((prev) => {
+          if (prev.body) {
+            return prev;
+          }
+
+          return { ...prev, body: html };
+        });
+      })
+      .catch(() => {
+        // 서명 조회 실패 시 서명 없이 작성.
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingSignature(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draftIdFromRoute]);
+
+  useEffect(() => {
+    if (loadingDraft || loadingSignature) {
       ignoreChangesRef.current = true;
 
       return;
@@ -503,10 +551,10 @@ const MailComposeView = () => {
     }, 100);
 
     return () => window.clearTimeout(ready);
-  }, [loadingDraft]);
+  }, [loadingDraft, loadingSignature]);
 
   useEffect(() => {
-    if (loadingDraft || sending || !dirtyRef.current) {
+    if (loadingDraft || loadingSignature || sending || !dirtyRef.current) {
       return;
     }
 
@@ -515,10 +563,10 @@ const MailComposeView = () => {
     }, AUTOSAVE_MS);
 
     return () => clearTimeout(timer);
-  }, [form, attachments, loadingDraft, sending]);
+  }, [form, attachments, loadingDraft, loadingSignature, sending]);
 
   useEffect(() => {
-    if (loadingDraft || error === "load") {
+    if (loadingDraft || loadingSignature || error === "load") {
       return;
     }
 
@@ -531,7 +579,7 @@ const MailComposeView = () => {
     } catch {
       // 용량이 모자라면 서버 id만으로 여는 초안.
     }
-  }, [form, draftId, loadingDraft, error]);
+  }, [form, draftId, loadingDraft, loadingSignature, error]);
 
   /** 탭만 가리면 저장하고, 새로고침이면 취소하는 임시저장. */
   useEffect(() => {
@@ -666,7 +714,7 @@ const MailComposeView = () => {
       onSuggest = {suggestRecipients} // 수신자 자동완성 조회
       error = {error} // google | generic | load | 서버 메시지
       saveStatus = {saveStatus} // idle | saving | saved | error
-      loading = {loadingDraft} // 초안 조회 중
+      loading = {loadingDraft || loadingSignature} // 초안·서명 조회 중
       suggestion = {suggestion} // 커서 뒤 회색 이어쓰기
       onAcceptSuggestion = {acceptSuggestion} // Tab·클릭으로 추천 반영
       onDismissSuggestion = {dismissSuggestion} // Esc로 추천 닫기

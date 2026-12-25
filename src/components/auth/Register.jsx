@@ -1,5 +1,6 @@
 import { Button, Form, Container, InputGroup } from "react-bootstrap";
 import { Link } from "react-router-dom";
+import PasswordField from "../PasswordField";
 
 /** 로컬 회원가입 폼. */
 const RegisterForm = ({
@@ -70,8 +71,7 @@ const RegisterForm = ({
             Password
           </Form.Label>
           <div className="col-sm-9">
-            <Form.Control
-              type="password"
+            <PasswordField
               value = {userInfo.password}
               onChange = {(e) =>
                 setUserInfo((prev) => ({ ...prev, password: e.target.value }))
@@ -88,8 +88,7 @@ const RegisterForm = ({
             Confirm
           </Form.Label>
           <div className="col-sm-9">
-            <Form.Control
-              type="password"
+            <PasswordField
               value = {userInfo.passwordConfirm}
               onChange = {(e) =>
                 setUserInfo((prev) => ({

@@ -1,10 +1,9 @@
-/** 내 계정. 로그인 > 프로필 > 계정정보. */
+/** 계정 프로필. 로그인 > 프로필 > 계정정보 > 프로필. */
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API } from "@/api";
 import { clearAuth } from "@/api/httpClient.js";
 import Account from "../../components/account/Account";
-import { isPasswordAllowed, passwordRuleMessage } from "../../utils/passwordRule";
 
 /** 저장 실패 응답에서 사용자가 볼 문구 조회. */
 const accountErrorMessage = (error) => {
@@ -18,14 +17,6 @@ const accountErrorMessage = (error) => {
 
   if (fieldMessage) {
     return fieldMessage;
-  }
-
-  if (data?.code === "INVALID_CREDENTIALS") {
-    return "현재 비밀번호가 올바르지 않습니다.";
-  }
-
-  if (data?.code === "MAILCOW_ERROR") {
-    return "메일함 비밀번호를 바꾸지 못했습니다.";
   }
 
   if (!error.response) {
@@ -43,9 +34,6 @@ const AccountView = () => {
   const [originName, setOriginName] = useState("");
   const [photoDirty, setPhotoDirty] = useState(false);
   const [photoRemoved, setPhotoRemoved] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
 
@@ -137,39 +125,10 @@ const AccountView = () => {
     setPhotoRemoved(savedProfileImage !== "");
   };
 
-  /** 바뀐 사진과 입력된 비밀번호 저장. */
+  /** 바뀐 사진 저장. */
   const handleSave = async () => {
-    const passwordTouched = account?.authProvider === "LOCAL"
-      && (currentPassword || newPassword || confirmPassword);
-
-    if (!photoDirty && !photoRemoved && !passwordTouched) {
+    if (!photoDirty && !photoRemoved) {
       alert("변경된 내용이 없습니다.");
-      return;
-    }
-
-    // 비밀번호를 바꾸면 세 칸이 비었는지 먼저 확인.
-    if (passwordTouched && !currentPassword.trim()) {
-      alert("현재 비밀번호를 입력해 주세요.");
-      return;
-    }
-
-    if (passwordTouched && !newPassword.trim()) {
-      alert("새 비밀번호를 입력해 주세요.");
-      return;
-    }
-
-    if (passwordTouched && !confirmPassword.trim()) {
-      alert("새 비밀번호 확인을 입력해 주세요.");
-      return;
-    }
-
-    if (passwordTouched && !isPasswordAllowed(newPassword)) {
-      alert(passwordRuleMessage);
-      return;
-    }
-
-    if (passwordTouched && newPassword !== confirmPassword) {
-      alert("새 비밀번호가 일치하지 않습니다.");
       return;
     }
 
@@ -180,28 +139,17 @@ const AccountView = () => {
     setIsSaving(true);
 
     try {
-      await API.userAPI.saveAccount({
+      await API.userAPI.saveProfileImage({
         image: photoDirty ? profileImage : null,
         originName: photoDirty ? originName : null,
-        currentPassword: passwordTouched ? currentPassword : null,
-        newPassword: passwordTouched ? newPassword : null,
         removeImage: photoRemoved && !photoDirty,
       });
 
-      if (photoDirty || photoRemoved) {
-        const nextImage = photoDirty ? profileImage : "";
-        window.dispatchEvent(new CustomEvent("profile-image-changed", { detail: nextImage }));
-        setSavedProfileImage(nextImage);
-        setPhotoDirty(false);
-        setPhotoRemoved(false);
-      }
-
-      if (passwordTouched) {
-        setCurrentPassword("");
-        setNewPassword("");
-        setConfirmPassword("");
-      }
-
+      const nextImage = photoDirty ? profileImage : "";
+      window.dispatchEvent(new CustomEvent("profile-image-changed", { detail: nextImage }));
+      setSavedProfileImage(nextImage);
+      setPhotoDirty(false);
+      setPhotoRemoved(false);
       alert("저장했습니다.");
 
     } catch (error) {
@@ -245,12 +193,6 @@ const AccountView = () => {
       profileImage = {profileImage}
       handlePhotoChange = {handlePhotoChange}
       handleRemovePhoto = {handleRemovePhoto}
-      currentPassword = {currentPassword}
-      setCurrentPassword = {setCurrentPassword}
-      newPassword = {newPassword}
-      setNewPassword = {setNewPassword}
-      confirmPassword = {confirmPassword}
-      setConfirmPassword = {setConfirmPassword}
       isSaving = {isSaving}
       handleSave = {handleSave}
       isWithdrawing = {isWithdrawing}

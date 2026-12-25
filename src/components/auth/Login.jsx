@@ -1,5 +1,6 @@
 import { Button, Form, Container } from "react-bootstrap";
 import { Link } from "react-router-dom";
+import PasswordField from "../PasswordField";
 
 const SNS_PROVIDERS = [
   { id: "google", label: "Google로 로그인", enabled: true },
@@ -55,8 +56,7 @@ const LoginForm = ({
             Password
           </Form.Label>
           <div className="col-sm-9">
-            <Form.Control
-              type="password"
+            <PasswordField
               value = {userInfo.password}
               onChange = {(e) =>
                 setUserInfo((prev) => ({ ...prev, password: e.target.value }))

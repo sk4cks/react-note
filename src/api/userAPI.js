@@ -13,9 +13,25 @@ const userAPI = {
   getProfileImage: () =>
     httpClient.get("/api/account/profile-image"),
 
-  /** 입력된 사진과 비밀번호 저장. 빈 값은 유지. removeImage면 사진 삭제. */
-  saveAccount: ({ image, originName, currentPassword, newPassword, removeImage }) =>
-    httpClient.post("/api/account", { image, originName, currentPassword, newPassword, removeImage }),
+  /** 현재 비밀번호가 맞는지 확인. */
+  checkPassword: (currentPassword) =>
+    httpClient.post("/api/account/password-check", { currentPassword }),
+
+  /** 프로필 사진 저장. image가 있으면 저장, removeImage면 삭제. */
+  saveProfileImage: ({ image, originName, removeImage }) =>
+    httpClient.post("/api/account/profile-image", { image, originName, removeImage }),
+
+  /** 비밀번호 변경. */
+  savePassword: ({ currentPassword, newPassword }) =>
+    httpClient.post("/api/account/password", { currentPassword, newPassword }),
+
+  /** 서명 목록 조회. */
+  getSignatures: () =>
+    httpClient.get("/api/account/signatures"),
+
+  /** 서명 목록 저장. */
+  saveSignatures: (signatures) =>
+    httpClient.post("/api/account/signatures", signatures),
 };
 
 export { userAPI };

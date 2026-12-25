@@ -96,7 +96,7 @@ const MailCompose = ({
   onSuggest, // 수신자 자동완성 조회
   error = null, // google | generic | load | 서버 메시지
   saveStatus = "idle", // idle | saving | saved | error
-  loading = false, // 초안 조회 중
+  loading = false, // 초안·서명 조회 중
   suggestion = null, // { field, text } 커서 뒤 회색 이어쓰기
   onAcceptSuggestion, // Tab·클릭으로 추천 반영
   onDismissSuggestion, // Esc로 추천 닫기
