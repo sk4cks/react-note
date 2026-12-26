@@ -104,25 +104,34 @@ const AccountSignaturesView = () => {
     setSignatures((prev) => prev.map((item) => (item.key === key ? { ...item, body } : item)));
   };
 
-  /** 서명 목록 저장. */
-  const handleSave = async () => {
+  /** 서명 변경 여부, 이름, 본문, 길이 검사. */
+  const validateSignatureForm = () => {
     if (signatureSnapshot(signatures) === signatureSnapshot(savedSignatures)) {
       alert("변경된 내용이 없습니다.");
-      return;
+      return false;
     }
 
     if (signatures.some((item) => !item.name.trim())) {
       alert("서명 이름을 입력해 주세요.");
-      return;
+      return false;
     }
 
     if (signatures.some((item) => !item.body)) {
       alert("서명을 입력해 주세요.");
-      return;
+      return false;
     }
 
     if (signatures.some((item) => item.body.length > 200000)) {
       alert("서명이 너무 깁니다.");
+      return false;
+    }
+
+    return true;
+  };
+
+  /** 서명 목록 저장. */
+  const handleSave = async () => {
+    if (!validateSignatureForm()) {
       return;
     }
 

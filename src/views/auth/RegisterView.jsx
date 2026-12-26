@@ -4,8 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { API } from "@/api";
 import Register from "../../components/auth/Register";
 import { isPasswordAllowed, passwordRuleMessage } from "../../utils/passwordRule";
-
-const USER_ID_PATTERN = /^[a-zA-Z0-9_]+$/; // 영문·숫자·밑줄
+import { validateUserIdFormat } from "../../utils/userIdRule";
 
 /**
  * 아이디 중복확인 결과.
@@ -37,26 +36,6 @@ const RegisterView = () => {
 
       return next;
     });
-  };
-
-  /** 아이디 길이·문자 규칙 검사. */
-  const validateUserIdFormat = (userId) => {
-    if (!userId) {
-      alert("아이디를 입력해 주세요.");
-      return false;
-    }
-
-    if (userId.length < 3) {
-      alert("아이디는 3자 이상이어야 합니다.");
-      return false;
-    }
-
-    if (!USER_ID_PATTERN.test(userId)) {
-      alert("아이디는 영문, 숫자, 밑줄(_)만 사용할 수 있습니다.");
-      return false;
-    }
-
-    return true;
   };
 
   /** Auth에 묻는 아이디 사용 가능 여부. */
@@ -93,32 +72,43 @@ const RegisterView = () => {
     }
   };
 
-  /** 로컬 계정을 만들고 로그인 화면으로 보내는 가입. */
-  const handleRegister = async () => {
+  /** 아이디, 중복확인, 비밀번호, 확인 일치 검사. */
+  const validateRegisterForm = () => {
     const { userId, password, passwordConfirm } = userInfo;
 
     // 중복확인을 통과한 그 아이디로만 하는 가입.
     if (!validateUserIdFormat(userId)) {
-      return;
+      return false;
     }
 
     if (userIdCheck.status !== "available" || userIdCheck.userId !== userId) {
       alert("아이디 중복 확인을 먼저 해 주세요.");
-      return;
+      return false;
     }
 
     if (!password) {
       alert("비밀번호를 입력해 주세요.");
-      return;
+      return false;
     }
 
     if (!isPasswordAllowed(password)) {
       alert(passwordRuleMessage);
-      return;
+      return false;
     }
 
     if (password !== passwordConfirm) {
       alert("비밀번호가 일치하지 않습니다.");
+      return false;
+    }
+
+    return true;
+  };
+
+  /** 로컬 계정을 만들고 로그인 화면으로 보내는 가입. */
+  const handleRegister = async () => {
+    const { userId, password } = userInfo;
+
+    if (!validateRegisterForm()) {
       return;
     }
 

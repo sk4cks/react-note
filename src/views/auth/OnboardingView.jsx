@@ -3,8 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API } from "@/api";
 import Onboarding from "../../components/auth/Onboarding";
-
-const USER_ID_PATTERN = /^[a-zA-Z0-9_]+$/; // 영문·숫자·밑줄
+import { validateUserIdFormat } from "../../utils/userIdRule";
 
 const OnboardingView = () => {
   const navigate = useNavigate();
@@ -13,18 +12,7 @@ const OnboardingView = () => {
 
   /** SNS 계정 아이디를 등록하고 홈으로 가는 완료. */
   const handleSubmit = async () => {
-    if (!userId) {
-      alert("아이디를 입력해 주세요.");
-      return;
-    }
-
-    if (userId.length < 3) {
-      alert("아이디는 3자 이상이어야 합니다.");
-      return;
-    }
-
-    if (!USER_ID_PATTERN.test(userId)) {
-      alert("아이디는 영문, 숫자, 밑줄(_)만 사용할 수 있습니다.");
+    if (!validateUserIdFormat(userId)) {
       return;
     }
 

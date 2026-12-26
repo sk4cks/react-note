@@ -5,6 +5,37 @@ import { API } from "@/api";
 import { clearAuth } from "@/api/httpClient.js";
 import Account from "../../components/account/Account";
 
+const PROFILE_IMAGE_MAX_EDGE = 160; // 프로필 사진 긴 변
+
+/** 고른 사진을 최대 160px jpeg로 줄이는 변환. */
+const resizeProfileImage = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onerror = () => reject(new Error("read"));
+  reader.onload = () => {
+    const img = new Image();
+    img.onerror = () => reject(new Error("read"));
+    img.onload = () => {
+      const scale = Math.min(PROFILE_IMAGE_MAX_EDGE / img.width, PROFILE_IMAGE_MAX_EDGE / img.height, 1);
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+
+      if (!context) {
+        reject(new Error("read"));
+        return;
+      }
+
+      context.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+
 /** 저장 실패 응답에서 사용자가 볼 문구 조회. */
 const accountErrorMessage = (error) => {
   const data = error.response?.data;
@@ -76,45 +107,22 @@ const AccountView = () => {
   }, []);
 
   /** 고른 사진을 줄여 화면에 표시. */
-  const handlePhotoChange = (file) => {
+  const handlePhotoChange = async (file) => {
     if (!file.type.startsWith("image/")) {
       alert("사진 파일만 등록할 수 있습니다.");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onerror = () => {
+    try {
+      setProfileImage(await resizeProfileImage(file));
+      setOriginName(file.name);
+      setPhotoDirty(true);
+      setPhotoRemoved(false);
+
+    } catch (error) {
+      console.error(error);
       alert("사진을 읽지 못했습니다.");
-    };
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => {
-        alert("사진을 읽지 못했습니다.");
-      };
-      img.onload = () => {
-        const maxEdge = 160;
-        const scale = Math.min(maxEdge / img.width, maxEdge / img.height, 1);
-        const width = Math.max(1, Math.round(img.width * scale));
-        const height = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext("2d");
-
-        if (!context) {
-          alert("사진을 읽지 못했습니다.");
-          return;
-        }
-
-        context.drawImage(img, 0, 0, width, height);
-        setProfileImage(canvas.toDataURL("image/jpeg", 0.85));
-        setOriginName(file.name);
-        setPhotoDirty(true);
-        setPhotoRemoved(false);
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   /** 고른 사진을 지우고 저장 시 서버 사진도 삭제. */

@@ -72,36 +72,45 @@ const AccountPasswordView = () => {
     };
   }, [navigate]);
 
-  /** 입력된 비밀번호 저장. */
-  const handleSave = async () => {
+  /** 비밀번호 칸, 규칙, 확인 일치 검사. */
+  const validatePasswordForm = () => {
     if (!currentPassword && !newPassword && !confirmPassword) {
       alert("변경된 내용이 없습니다.");
-      return;
+      return false;
     }
 
     // 세 칸이 비었는지 먼저 확인.
     if (!currentPassword.trim()) {
       alert("현재 비밀번호를 입력해 주세요.");
-      return;
+      return false;
     }
 
     if (!newPassword.trim()) {
       alert("새 비밀번호를 입력해 주세요.");
-      return;
+      return false;
     }
 
     if (!confirmPassword.trim()) {
       alert("새 비밀번호 확인을 입력해 주세요.");
-      return;
+      return false;
     }
 
     if (!isPasswordAllowed(newPassword)) {
       alert(passwordRuleMessage);
-      return;
+      return false;
     }
 
     if (newPassword !== confirmPassword) {
       alert("새 비밀번호가 일치하지 않습니다.");
+      return false;
+    }
+
+    return true;
+  };
+
+  /** 입력된 비밀번호 저장. */
+  const handleSave = async () => {
+    if (!validatePasswordForm()) {
       return;
     }
 

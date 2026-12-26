@@ -85,6 +85,27 @@ export const readBlobAsAttachment = (blob, filename, contentType) => {
   });
 };
 
+/** 첨부를 내려받아 작성 첨부 목록으로 변환. skipFailed면 실패한 첨부만 건너뛰는 변환. */
+export const downloadAsAttachments = async (attachments, download, skipFailed = false) => {
+  const files = [];
+
+  for (const attachment of attachments ?? []) {
+    try {
+      const file = await download(attachment);
+      files.push(
+        await readBlobAsAttachment(file.data, attachment.filename, attachment.contentType)
+      );
+
+    } catch (error) {
+      if (!skipFailed) {
+        throw error;
+      }
+    }
+  }
+
+  return files;
+};
+
 /** 파일을 data URL로 읽는다. */
 export const readFileAsDataUrl = (file) => {
   return new Promise((resolve, reject) => {

@@ -1,11 +1,5 @@
+import { escapeHtml } from "./escapeHtml";
 import { sanitizeMailHtml } from "./sanitizeMailHtml";
-
-/** HTML에 넣을 서명 글자의 특수문자 이스케이프. */
-const escapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
 
 /** 저장된 서명을 편집기 HTML로 변환. 예전 일반 글도 줄마다 문단. */
 export const signatureToEditorHtml = (value) => {
@@ -42,7 +36,7 @@ export const normalizeSignature = (html) => {
   return value;
 };
 
-/** 새 메일 본문 아래에 붙일 서명. */
+/** 작성 본문에 붙일 서명. */
 export const signatureMailHtml = (value) => {
   const signature = normalizeSignature(signatureToEditorHtml(value));
 

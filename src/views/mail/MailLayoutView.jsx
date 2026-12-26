@@ -12,7 +12,7 @@ const MailLayoutView = () => {
   const [folderCounts, setFolderCounts] = useState({}); // 편지함 안 읽은 수
 
   useEffect(() => {
-    let cancelled = false; // 폴더를 바꾸면 이전 건수 응답은 버린다.
+    let cancelled = false; // 폴더를 바꾸면 이전 건수 응답 무시
 
     API.mailAPI
       .getFolders()
@@ -45,7 +45,7 @@ const MailLayoutView = () => {
       folderCounts = {folderCounts} // 폴더 id별 뱃지 건수
       activeFolder = {activeFolder} // 지금 선택된 편지함
       pathname = {location.pathname} // 주소록 화면인지 구분
-      onCompose = {() => navigate("/mail/compose")} // 메일 쓰기
+      onCompose = {() => navigate("/mail/compose", { state: { composeKind: "new" } })} // 메일 쓰기
       onSelectFolder = {(folder) => navigate("/mail", { state: { folder } })} // 편지함 이동
       onContacts = {() => navigate("/mail/contacts")} // 주소록 이동
     />

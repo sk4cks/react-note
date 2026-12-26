@@ -92,9 +92,12 @@ const MailCompose = ({
   onAttachmentsChange, // 첨부 목록 수정
   onSubmit, // 발송
   onCancel, // 목록으로
+  onDelete = null, // 임시보관함 초안 삭제. 새 메일에는 없음
+  title = "새 메일", // 새 메일·답장·전체 답장·전달·초안
   sending = false, // 발송 요청 중
+  deleting = false, // 초안 삭제 요청 중
   onSuggest, // 수신자 자동완성 조회
-  error = null, // google | generic | load | 서버 메시지
+  error = null, // google | generic | load | delete | 서버 메시지
   saveStatus = "idle", // idle | saving | saved | error
   loading = false, // 초안·서명 조회 중
   suggestion = null, // { field, text } 커서 뒤 회색 이어쓰기
@@ -516,7 +519,7 @@ const MailCompose = ({
   if (loading) {
     return (
       <div className="text-center py-5">
-        <Spinner animation="border" size="sm" /> 초안 불러오는 중...
+        <Spinner animation="border" size="sm" /> 불러오는 중...
       </div>
     );
   }
@@ -536,7 +539,9 @@ const MailCompose = ({
             ? "메일을 보내지 못했습니다."
             : error === "load"
               ? "초안을 불러오지 못했습니다."
-              : error}
+              : error === "delete"
+                ? "초안을 삭제하지 못했습니다."
+                : error}
         </Alert>
       )}
 
@@ -549,7 +554,22 @@ const MailCompose = ({
         onDragLeave = {handleFileDragLeave}
         onDrop = {handleFileDrop}
       >
-        <Card.Header>새 메일</Card.Header>
+
+        {/* 제목·초안 삭제 */}
+        <Card.Header className="d-flex justify-content-between align-items-center">
+          <span>{title}</span>
+          {onDelete && (
+            <Button
+              type="button"
+              variant="outline-danger"
+              size="sm"
+              disabled = {sending || deleting}
+              onClick = {onDelete}
+            >
+              삭제
+            </Button>
+          )}
+        </Card.Header>
         <Card.Body>
         <Form onSubmit = {onSubmit}>
 
@@ -772,10 +792,10 @@ const MailCompose = ({
 
           {/* 보내기·취소·임시저장 상태 */}
           <div className="d-flex align-items-center gap-2">
-            <Button type="submit" variant="primary" disabled = {sending}>
+            <Button type="submit" variant="primary" disabled = {sending || deleting}>
               {sending ? "보내는 중..." : "보내기"}
             </Button>
-            <Button type="button" variant="outline-secondary" onClick = {onCancel}>
+            <Button type="button" variant="outline-secondary" disabled = {deleting} onClick = {onCancel}>
               취소
             </Button>
             {saveStatus === "saving" && (

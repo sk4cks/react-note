@@ -81,14 +81,18 @@ const MailInboxView = () => {
       return;
     }
 
-    if (
-      folder === "trash" &&
-      !window.confirm(
+    let confirmMessage = "삭제하시겠습니까?";
+
+    if (folder === "trash") {
+      confirmMessage =
         ids.length === 1
           ? "휴지통에서 완전히 삭제할까요? 되돌릴 수 없습니다."
-          : `선택한 ${ids.length}통을 휴지통에서 완전히 삭제할까요? 되돌릴 수 없습니다.`
-      )
-    ) {
+          : `선택한 ${ids.length}통을 휴지통에서 완전히 삭제할까요? 되돌릴 수 없습니다.`;
+    } else if (ids.length > 1) {
+      confirmMessage = `선택한 ${ids.length}통을 삭제하시겠습니까?`;
+    }
+
+    if (!window.confirm(confirmMessage)) {
       return;
     }
 
@@ -115,6 +119,15 @@ const MailInboxView = () => {
   /** 휴지통 메일을 원래 편지함으로 되돌리는 복원. */
   const restoreMessages = async (ids) => {
     if (ids.length === 0 || deleting) {
+      return;
+    }
+
+    const confirmMessage =
+      ids.length === 1
+        ? "복원하시겠습니까?"
+        : `선택한 ${ids.length}통을 복원하시겠습니까?`;
+
+    if (!window.confirm(confirmMessage)) {
       return;
     }
 
@@ -198,7 +211,9 @@ const MailInboxView = () => {
       deleting = {deleting} // 삭제·복원 요청 중
       onSelect = {(id) =>
         folder === "draft"
-          ? navigate(`/mail/compose?draftId=${encodeURIComponent(id)}`)
+          ? navigate(`/mail/compose?draftId=${encodeURIComponent(id)}`, {
+              state: { fromDraft: true },
+            })
           : navigate(`/mail/${id}`, { state: { folder } })
       } // 한 통을 열어 상세·초안 이동
       loadMoreRef = {loadMoreRef} // 목록 맨 아래. 보이면 다음 페이지

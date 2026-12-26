@@ -1,19 +1,13 @@
-/** HTML을 채팅·본문에 넣을 때 태그를 문자로 바꾸는 이스케이프. */
-const escapeHtml = (value) =>
-  String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-
-/** 메일 쓰기. 왼쪽 메일 쓰기 / 메일 상세 > 답장 / 임시보관함 > 초안. */
+/** 메일 쓰기. 왼쪽 메일 쓰기 / 메일 상세 > 답장·전체 답장·전달 / 임시보관함 > 초안. */
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { API } from "@/api";
 import MailCompose from "../../components/mail/MailCompose";
+import { escapeHtml } from "../../utils/escapeHtml";
 import {
+  downloadAsAttachments,
   parseMailAddressList,
   parseMailAddresses,
-  readBlobAsAttachment,
 } from "../../utils/mailAttachment";
 import { sanitizeMailHtml } from "../../utils/sanitizeMailHtml";
 import { signatureMailHtml } from "../../utils/mailSignature";
@@ -22,6 +16,10 @@ const AUTOSAVE_MS = 2000;
 const SUGGEST_MS = 450;
 const DRAFT_ID_SESSION_KEY="mailComposeDraftId";
 const DRAFT_SNAPSHOT_KEY="mailComposeSnapshot";
+const FROM_DRAFT_SESSION_KEY="mailComposeFromDraft";
+const COMPOSE_KIND_SESSION_KEY="mailComposeKind";
+const COMPOSE_OPEN_SESSION_KEY="mailComposeOpen";
+const COMPOSE_RETURN_SESSION_KEY="mailComposeReturnFolder";
 const HIDE_SAVE_MS = 200;
 
 /** 이미지만 있어도 비어 있지 않은 본문인지 확인. */
@@ -86,23 +84,178 @@ const readDraftSnapshot = () => {
   }
 };
 
+/** 세션 값을 쓰거나, 값이 없으면 지우는 저장. */
+const rememberSession = (key, value) => {
+  if (!value) {
+    sessionStorage.removeItem(key);
+    return;
+  }
+
+  sessionStorage.setItem(key, String(value));
+};
+
+/** 임시보관함에서 연 초안 id를 세션에 남겨 새로고침 뒤에도 삭제 버튼 유지. */
+const rememberFromDraft = (id) => {
+  rememberSession(FROM_DRAFT_SESSION_KEY, id ? String(id) : null);
+};
+
+/** 세션에 남은 임시보관함 초안인지 확인. */
+const isFromDraftSession = (id) =>
+  Boolean(id) && sessionStorage.getItem(FROM_DRAFT_SESSION_KEY) === String(id);
+
+/** 답장·전달 작성 종류를 세션에 남겨 새로고침 뒤에도 제목 유지. */
+const rememberComposeKind = (id, kind) => {
+  rememberSession(COMPOSE_KIND_SESSION_KEY, id && kind ? `${id}:${kind}` : null);
+};
+
+/** 세션에 남은 답장·전달 작성 종류 조회. */
+const composeKindFromSession = (id) => {
+  const raw = sessionStorage.getItem(COMPOSE_KIND_SESSION_KEY);
+
+  if (!id || !raw) {
+    return "";
+  }
+
+  const splitAt = raw.indexOf(":");
+
+  if (splitAt < 0) {
+    return "";
+  }
+
+  return raw.slice(0, splitAt) === String(id) ? raw.slice(splitAt + 1) : "";
+};
+
+/** 자동저장 전 작성 값을 세션에 남겨 새로고침 뒤에도 내용 유지. */
+const rememberComposeOpen = (payload) => {
+  try {
+    sessionStorage.setItem(COMPOSE_OPEN_SESSION_KEY, JSON.stringify(payload));
+
+  } catch {
+    try {
+      // 용량이 모자라면 첨부를 빼고 남기고, 전달이면 새로고침 뒤 원문에서 다시 받는 저장.
+      sessionStorage.setItem(
+        COMPOSE_OPEN_SESSION_KEY,
+        JSON.stringify({
+          ...payload,
+          attachments: [],
+          attachmentsDropped: payload.attachments.length > 0,
+        })
+      );
+
+    } catch {
+      sessionStorage.removeItem(COMPOSE_OPEN_SESSION_KEY);
+    }
+  }
+};
+
+/** 답장·전달을 연 편지함을 세션에 남겨 새로고침 뒤에도 취소 복귀. */
+const rememberReturnFolder = (folder) => {
+  rememberSession(COMPOSE_RETURN_SESSION_KEY, folder || null);
+};
+
+/** 세션에 남은 답장·전달 복귀 편지함 조회. */
+const returnFolderFromSession = () =>
+  sessionStorage.getItem(COMPOSE_RETURN_SESSION_KEY) || "";
+
+/** 작성 화면을 끝낼 때 남은 삭제 버튼·작성 종류·복귀 편지함 세션 삭제. */
+const clearComposeSession = () => {
+  rememberFromDraft(null);
+  rememberComposeKind(null);
+  rememberReturnFolder(null);
+};
+
+/** 답장·전달·새로고침 값을 작성 폼으로 변환. */
+const replyForm = (reply) => ({
+  to: parseMailAddresses(reply.to ?? ""),
+  cc: parseMailAddresses(reply.cc ?? ""),
+  bcc: parseMailAddresses(reply.bcc ?? ""),
+  subject: reply.subject ?? "",
+  body: reply.body ?? "",
+});
+
+/** 주소 목록을 세션에 넣을 문자열로 변환. */
+const addressText = (value) =>
+  Array.isArray(value) ? value.join(", ") : (value ?? "");
+
+/** 새로고침으로 다시 연 작성 값 조회. 읽은 값은 세션에서 삭제. */
+const takeReloadedComposeOpen = () => {
+  const navigationType = performance.getEntriesByType?.("navigation")?.[0]?.type;
+  const raw = sessionStorage.getItem(COMPOSE_OPEN_SESSION_KEY);
+
+  sessionStorage.removeItem(COMPOSE_OPEN_SESSION_KEY);
+
+  if (navigationType !== "reload" || !raw) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(raw);
+
+  } catch {
+    return null;
+  }
+};
+
+/** 초안 첨부를 작성 화면 목록으로 변환. 첨부만 실패해도 여는 본문. */
+const loadDraftAttachments = (message, requestedId) =>
+  downloadAsAttachments(
+    message.attachments,
+    (attachment) =>
+      API.mailAPI.downloadAttachment(message.id ?? requestedId, attachment.id, "draft"),
+    true
+  );
+
+/** 원문 메일 첨부를 다시 받아 작성 목록으로 변환. 원문이나 첨부가 실패해도 여는 본문. */
+const loadSourceAttachments = async (sourceId, sourceFolder) => {
+  try {
+    const response = await API.mailAPI.getMessage(sourceId, sourceFolder);
+
+    return await downloadAsAttachments(
+      response.data?.attachments,
+      (attachment) => API.mailAPI.downloadAttachment(sourceId, attachment.id, sourceFolder),
+      true
+    );
+
+  } catch {
+    return [];
+  }
+};
+
 const MailComposeView = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const reply = location.state ?? {};
-  const draftIdFromRoute = searchParams.get("draftId") || reply.draftId || null;
+  const routeState = location.state ?? null;
+  const draftIdFromRoute = searchParams.get("draftId") || routeState?.draftId || null;
+  const [reloadOpen] = useState(() => {
+    const saved = takeReloadedComposeOpen();
 
-  const [form, setForm] = useState({
-    to: parseMailAddresses(reply.to ?? ""),
-    cc: [],
-    bcc: [],
-    subject: reply.subject ?? "",
-    body: "",
+    return saved && !draftIdFromRoute ? { ...saved, locationKey: location.key } : null;
   });
-  const [attachments, setAttachments] = useState([]);
+  // 새로고침한 그 화면에서만 처음 state보다 앞서는 저장값
+  const reply =
+    (reloadOpen?.locationKey === location.key ? reloadOpen : null) ?? routeState ?? {};
+  const fromDraft =
+    Boolean(reply.fromDraft && draftIdFromRoute) || isFromDraftSession(draftIdFromRoute); // 임시보관함에서 연 초안만 삭제 버튼
+  const composeKind =
+    (reply.composeKind && reply.composeKind !== "new" ? reply.composeKind : "") ||
+    composeKindFromSession(draftIdFromRoute);
+  const returnFolder =
+    reply.returnFolder || (composeKind ? returnFolderFromSession() : "");
+  const composeTitle = fromDraft
+    ? "초안"
+    : composeKind === "reply"
+      ? "답장"
+      : composeKind === "replyAll"
+        ? "전체 답장"
+        : composeKind === "forward"
+          ? "전달"
+          : "새 메일";
+  const [form, setForm] = useState(() => replyForm(reply));
+  const [attachments, setAttachments] = useState(reply.attachments ?? []);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState(null); // google | generic | 서버 메시지
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState(null); // google | generic | load | delete | 서버 메시지
   const [draftId, setDraftId] = useState(draftIdFromRoute);
   const [loadingDraft, setLoadingDraft] = useState(Boolean(draftIdFromRoute));
   const [loadingSignature, setLoadingSignature] = useState(!draftIdFromRoute);
@@ -127,16 +280,81 @@ const MailComposeView = () => {
   const ignoreChangesRef = useRef(Boolean(draftIdFromRoute));
   const loadedIdRef = useRef(null);
   const saveDraftRef = useRef(async () => null);
+  const fromDraftRef = useRef(fromDraft);
+  const composeKindRef = useRef(composeKind);
   const abortRef = useRef(null);
   const suggestTimerRef = useRef(null);
   const suggestAbortRef = useRef(null);
+  const chatGenRef = useRef(0);
+  const openGenRef = useRef(0); // 작성 화면을 다시 열 때마다 증가
+  const syncingDraftIdRef = useRef(false);
+  const openMetaRef = useRef(null); // 새로고침 때 남길 작성 종류·원문 정보
 
   formRef.current = form;
   attachmentsRef.current = attachments;
+  openMetaRef.current = {
+    quoted: Boolean(reply.quoted),
+    composeKind,
+    returnFolder,
+    sourceId: reply.sourceId ?? "",
+    sourceFolder: reply.sourceFolder ?? "",
+  };
+
+  useEffect(() => {
+    if (reply.fromDraft && draftIdFromRoute) {
+      rememberFromDraft(draftIdFromRoute);
+    } else if (!draftIdFromRoute) {
+      rememberFromDraft(null);
+    }
+
+    if (composeKind && draftIdFromRoute) {
+      rememberComposeKind(draftIdFromRoute, composeKind);
+    } else if (!draftIdFromRoute && !composeKind) {
+      rememberComposeKind(null);
+    }
+
+    rememberReturnFolder(composeKind ? returnFolder : null);
+  }, [location.key, draftIdFromRoute, reply.fromDraft, composeKind]);
+
+  useEffect(() => {
+    if (syncingDraftIdRef.current) {
+      syncingDraftIdRef.current = false;
+      return;
+    }
+
+    // 같은 작성 화면을 다시 열 때 채팅·오류·추천을 비움.
+    openGenRef.current += 1;
+    chatGenRef.current += 1;
+    window.clearTimeout(suggestTimerRef.current);
+    suggestAbortRef.current?.abort();
+    skipSaveRef.current = false;
+    dirtyRef.current = false;
+    setError(null);
+    setSuggestion(null);
+    setChatMessages([]);
+    setChatInput("");
+    setChatSending(false);
+    setSaveStatus("idle");
+    setSending(false);
+    setDeleting(false);
+    setLoadingDraft(Boolean(draftIdFromRoute));
+    setLoadingSignature(!draftIdFromRoute);
+
+    if (draftIdFromRoute) {
+      return;
+    }
+
+    // 같은 작성 화면을 다시 열 때 작성 값 채움.
+    setForm(replyForm(reply));
+    setAttachments(reply.attachments ?? []);
+  }, [location.key]);
+
   draftIdRef.current = draftId;
   sendingRef.current = sending;
   loadingDraftRef.current = loadingDraft;
   loadingSignatureRef.current = loadingSignature;
+  fromDraftRef.current = fromDraft;
+  composeKindRef.current = composeKind;
 
   /** 작성 폼 한 칸 수정. prefix는 커서 앞 글. false면 추천 숨김. */
   const handleChange = (field, value, prefix) => {
@@ -229,6 +447,7 @@ const MailComposeView = () => {
     }
 
     const nextMessages = [...chatMessages, { role: "user", content }];
+    const chatGen = chatGenRef.current;
     setChatMessages(nextMessages);
     setChatInput("");
     setChatSending(true);
@@ -239,6 +458,11 @@ const MailComposeView = () => {
         subject: formRef.current.subject,
         body: formRef.current.body,
       });
+
+      if (chatGen !== chatGenRef.current) {
+        return;
+      }
+
       const message = (response.data?.message ?? "").trim() || "답이 비어 있습니다.";
       const subject = (response.data?.subject ?? "").trim();
       const body = (response.data?.body ?? "").trim();
@@ -246,12 +470,18 @@ const MailComposeView = () => {
       setChatMessages((prev) => [...prev, { role: "assistant", content: message, subject, body }]);
 
     } catch (err) {
+      if (chatGen !== chatGenRef.current) {
+        return;
+      }
+
       const message = err.response?.data?.message || "AI 응답을 받지 못했습니다.";
 
       setChatMessages((prev) => [...prev, { role: "assistant", content: message }]);
 
     } finally {
-      setChatSending(false);
+      if (chatGen === chatGenRef.current) {
+        setChatSending(false);
+      }
     }
   };
 
@@ -319,16 +549,50 @@ const MailComposeView = () => {
     return payload;
   };
 
-  saveDraftRef.current = async ({ keepalive = false } = {}) => {
+  /** 발송·조회 중이거나 수정이 없으면 건너뛰는 초안 저장 확인. */
+  const canSaveDraft = () => {
     if (skipSaveRef.current || sendingRef.current || loadingDraftRef.current || loadingSignatureRef.current) {
-      return null;
+      return false;
     }
 
     if (!dirtyRef.current) {
-      return null;
+      return false;
     }
 
     if (isEmptyDraft(formRef.current, attachmentsRef.current)) {
+      return false;
+    }
+
+    return true;
+  };
+
+  /** 저장·조회한 초안 id를 주소와 세션에 맞추는 반영. id가 바뀌어도 삭제 버튼·작성 종류 유지. */
+  const applySavedDraftId = (id) => {
+    if (!id) {
+      return;
+    }
+
+    setDraftId(id);
+    draftIdRef.current = id;
+    loadedIdRef.current = id;
+    sessionStorage.setItem(DRAFT_ID_SESSION_KEY, String(id));
+
+    if (fromDraftRef.current) {
+      rememberFromDraft(id);
+    }
+
+    if (composeKindRef.current) {
+      rememberComposeKind(id, composeKindRef.current);
+    }
+
+    if (searchParams.get("draftId") !== String(id)) {
+      syncingDraftIdRef.current = true;
+      setSearchParams({ draftId: String(id) }, { replace: true, state: location.state });
+    }
+  };
+
+  saveDraftRef.current = async ({ keepalive = false } = {}) => {
+    if (!canSaveDraft()) {
       return null;
     }
 
@@ -351,16 +615,7 @@ const MailComposeView = () => {
         : (await API.mailAPI.saveDraft(payload, { signal: abortRef.current.signal })).data;
       const id = data?.id;
 
-      if (id) {
-        setDraftId(id);
-        draftIdRef.current = id;
-        loadedIdRef.current = id;
-        sessionStorage.setItem(DRAFT_ID_SESSION_KEY, String(id));
-
-        if (searchParams.get("draftId") !== String(id)) {
-          setSearchParams({ draftId: String(id) }, { replace: true });
-        }
-      }
+      applySavedDraftId(id);
 
       if (editGenRef.current === editGen) {
         dirtyRef.current = false;
@@ -393,6 +648,7 @@ const MailComposeView = () => {
     if (!draftIdFromRoute) {
       sessionStorage.removeItem(DRAFT_ID_SESSION_KEY);
       sessionStorage.removeItem(DRAFT_SNAPSHOT_KEY);
+      setLoadingDraft(false);
 
       return;
     }
@@ -413,27 +669,7 @@ const MailComposeView = () => {
           return;
         }
 
-        const files = [];
-
-        for (const attachment of message.attachments ?? []) {
-          try {
-            const file = await API.mailAPI.downloadAttachment(
-              message.id ?? draftIdFromRoute,
-              attachment.id,
-              "draft"
-            );
-            files.push(
-              await readBlobAsAttachment(
-                file.data,
-                attachment.filename,
-                attachment.contentType
-              )
-            );
-
-          } catch {
-            // 첨부만 실패해도 여는 본문.
-          }
-        }
+        const files = await loadDraftAttachments(message, draftIdFromRoute);
 
         if (cancelled) {
           return;
@@ -448,12 +684,7 @@ const MailComposeView = () => {
           body: message.body ?? "",
         });
         setAttachments(files);
-        setDraftId(message.id ?? draftIdFromRoute);
-        loadedIdRef.current = message.id ?? draftIdFromRoute;
-
-        if (message.id && searchParams.get("draftId") !== String(message.id)) {
-          setSearchParams({ draftId: String(message.id) }, { replace: true });
-        }
+        applySavedDraftId(message.id ?? draftIdFromRoute);
 
       } catch {
         const snapshot = readDraftSnapshot();
@@ -469,12 +700,7 @@ const MailComposeView = () => {
 
         if (canRestore) {
           setForm(snapshot.form);
-          setDraftId(snapshot.id ?? draftIdFromRoute);
-          loadedIdRef.current = snapshot.id ?? draftIdFromRoute;
-
-          if (snapshot.id && searchParams.get("draftId") !== String(snapshot.id)) {
-            setSearchParams({ draftId: String(snapshot.id) }, { replace: true });
-          }
+          applySavedDraftId(snapshot.id ?? draftIdFromRoute);
 
           return;
         }
@@ -497,12 +723,19 @@ const MailComposeView = () => {
 
   useEffect(() => {
     if (draftIdFromRoute) {
+      setLoadingSignature(false);
+      return;
+    }
+
+    if (reply.signatureApplied) {
+      setLoadingSignature(false);
       return;
     }
 
     let cancelled = false;
+    setLoadingSignature(true);
 
-    // 새 메일·답장에만 사용 중인 서명을 본문 아래 삽입. 초안이면 서명 삽입 생략.
+    // 새 메일·답장·전달에만 사용 중인 서명 삽입. 초안이면 서명 삽입 생략.
     API.userAPI
       .getSignatures()
       .then((response) => {
@@ -518,6 +751,11 @@ const MailComposeView = () => {
         }
 
         setForm((prev) => {
+          // 답장·전달 원문 위에는 서명을 붙이고, 이미 쓴 본문은 그대로.
+          if (reply.quoted) {
+            return { ...prev, body: `${html}${prev.body}` };
+          }
+
           if (prev.body) {
             return prev;
           }
@@ -537,7 +775,7 @@ const MailComposeView = () => {
     return () => {
       cancelled = true;
     };
-  }, [draftIdFromRoute]);
+  }, [draftIdFromRoute, reply.quoted, reply.signatureApplied, location.key]);
 
   useEffect(() => {
     if (loadingDraft || loadingSignature) {
@@ -581,7 +819,36 @@ const MailComposeView = () => {
     }
   }, [form, draftId, loadingDraft, loadingSignature, error]);
 
-  /** 탭만 가리면 저장하고, 새로고침이면 취소하는 임시저장. */
+  /** 새로고침 전 세션에 못 남긴 전달 첨부를 원문에서 다시 받는 복원. 다른 작성 화면을 열면 버림. */
+  useEffect(() => {
+    if (!reloadOpen?.attachmentsDropped || !reloadOpen.sourceId || !reloadOpen.sourceFolder) {
+      return;
+    }
+
+    let cancelled = false;
+    const openGen = openGenRef.current;
+
+    const restoreAttachments = async () => {
+      const files = await loadSourceAttachments(reloadOpen.sourceId, reloadOpen.sourceFolder);
+
+      if (cancelled || openGen !== openGenRef.current || files.length === 0) {
+        return;
+      }
+
+      // 다시 받은 첨부도 초안에 남도록 수정 표시.
+      dirtyRef.current = true;
+      editGenRef.current += 1;
+      setAttachments(files);
+    };
+
+    void restoreAttachments();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadOpen]);
+
+  /** 탭만 가리면 저장하고, 새로고침이면 취소하는 임시저장. 자동저장 전 작성 내용은 세션에 남김. */
   useEffect(() => {
     let hideTimer = 0;
 
@@ -601,17 +868,81 @@ const MailComposeView = () => {
       window.clearTimeout(hideTimer);
       queuedRef.current = false;
       abortRef.current?.abort();
+
+      if (
+        draftIdRef.current ||
+        skipSaveRef.current ||
+        isEmptyDraft(formRef.current, attachmentsRef.current)
+      ) {
+        return;
+      }
+
+      // 새로고침 직후에만 읽는 작성 값 저장.
+      rememberComposeOpen({
+        ...openMetaRef.current,
+        to: addressText(formRef.current.to),
+        cc: addressText(formRef.current.cc),
+        bcc: addressText(formRef.current.bcc),
+        subject: formRef.current.subject ?? "",
+        body: formRef.current.body ?? "",
+        attachments: attachmentsRef.current,
+        signatureApplied: !loadingSignatureRef.current,
+      });
+    };
+
+    const onPageShow = (event) => {
+      // 뒤로가기 캐시로 되살아나면 남긴 작성 값 삭제.
+      if (event.persisted) {
+        sessionStorage.removeItem(COMPOSE_OPEN_SESSION_KEY);
+      }
     };
 
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
 
     return () => {
       window.clearTimeout(hideTimer);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, []);
+
+  /** 임시보관함에서 연 초안을 휴지통으로 옮기는 삭제. */
+  const handleDelete = async () => {
+    const id = draftIdRef.current || draftIdFromRoute;
+
+    if (!id || sending || deleting) {
+      return;
+    }
+
+    if (!window.confirm("삭제하시겠습니까?")) {
+      return;
+    }
+
+    while (inFlightRef.current) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+
+    skipSaveRef.current = true;
+    setDeleting(true);
+    setError(null);
+
+    try {
+      await API.mailAPI.deleteMessages("draft", [id]);
+      sessionStorage.removeItem(DRAFT_ID_SESSION_KEY);
+      sessionStorage.removeItem(DRAFT_SNAPSHOT_KEY);
+      clearComposeSession();
+      navigate("/mail", { state: { folder: "draft", refreshFolders: Date.now() } });
+
+    } catch (err) {
+      skipSaveRef.current = false;
+      console.error(err);
+      setError("delete");
+      setDeleting(false);
+    }
+  };
 
   /** 수정분이 있으면 저장이 끝난 뒤 이동하는 목록 복귀. */
   const handleCancel = async () => {
@@ -624,31 +955,73 @@ const MailComposeView = () => {
     }
 
     skipSaveRef.current = true;
-    navigate("/mail", { state: { folder: draftIdFromRoute ? "draft" : "inbox" } });
+    clearComposeSession();
+    navigate("/mail", {
+      state: {
+        folder: fromDraft
+          ? "draft"
+          : returnFolder || (draftIdFromRoute ? "draft" : "inbox"),
+      },
+    });
+  };
+
+  /** 받는 사람, 제목, 본문·첨부 검사. */
+  const validateSendForm = () => {
+    if ((form.to ?? []).length === 0) {
+      alert("받는 사람을 입력해 주세요.");
+      return false;
+    }
+
+    if (!(form.subject ?? "").trim()) {
+      alert("제목을 입력해 주세요.");
+      return false;
+    }
+
+    if (isEmptyMailHtml(form.body) && attachments.length === 0) {
+      alert("본문이나 첨부파일을 넣어 주세요.");
+      return false;
+    }
+
+    return true;
+  };
+
+  /** 발송 실패 응답에서 화면에 보일 오류 조회. */
+  const sendErrorFrom = (err) => {
+    const data = err.response?.data;
+    const code = data?.code;
+    const fieldErrors = data?.errors;
+    const fieldMessage =
+      fieldErrors && typeof fieldErrors === "object"
+        ? Object.values(fieldErrors).filter(Boolean).join(" ")
+        : "";
+    const message = fieldMessage || data?.message;
+
+    if (code === "MAIL_GOOGLE_NOT_LINKED") {
+      return "google";
+    }
+
+    if (message) {
+      return message;
+    }
+
+    return "generic";
   };
 
   /** 메일을 보내고 보낸편지함으로 가는 발송. */
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (!validateSendForm()) {
+      return;
+    }
+
+    if (!window.confirm("보내시겠습니까?")) {
+      return;
+    }
+
     const to = form.to ?? [];
     const cc = form.cc ?? [];
     const bcc = form.bcc ?? [];
-
-    if (to.length === 0) {
-      alert("받는 사람을 입력해 주세요.");
-      return;
-    }
-
-    if (!(form.subject ?? "").trim()) {
-      alert("제목을 입력해 주세요.");
-      return;
-    }
-
-    if (isEmptyMailHtml(form.body) && attachments.length === 0) {
-      alert("본문이나 첨부파일을 넣어 주세요.");
-      return;
-    }
 
     skipSaveRef.current = true;
     setSending(true);
@@ -676,26 +1049,12 @@ const MailComposeView = () => {
         })),
         draftId: draftIdRef.current || undefined,
       });
+      clearComposeSession();
       navigate("/mail", { state: { folder: "sent" } });
 
     } catch (err) {
       skipSaveRef.current = false;
-      const data = err.response?.data;
-      const code = data?.code;
-      const fieldErrors = data?.errors;
-      const fieldMessage =
-        fieldErrors && typeof fieldErrors === "object"
-          ? Object.values(fieldErrors).filter(Boolean).join(" ")
-          : "";
-      const message = fieldMessage || data?.message;
-
-      if (code === "MAIL_GOOGLE_NOT_LINKED") {
-        setError("google");
-      } else if (message) {
-        setError(message);
-      } else {
-        setError("generic");
-      }
+      setError(sendErrorFrom(err));
 
     } finally {
       setSending(false);
@@ -710,9 +1069,12 @@ const MailComposeView = () => {
       onAttachmentsChange = {handleAttachmentsChange} // 첨부 목록 수정
       onSubmit = {handleSubmit} // 발송
       onCancel = {handleCancel} // 목록으로
+      onDelete = {fromDraft ? handleDelete : null} // 임시보관함에서 연 초안만 삭제
+      title = {composeTitle} // 새 메일·답장·전체 답장·전달·초안
       sending = {sending} // 발송 요청 중
+      deleting = {deleting} // 초안 삭제 요청 중
       onSuggest = {suggestRecipients} // 수신자 자동완성 조회
-      error = {error} // google | generic | load | 서버 메시지
+      error = {error} // google | generic | load | delete | 서버 메시지
       saveStatus = {saveStatus} // idle | saving | saved | error
       loading = {loadingDraft || loadingSignature} // 초안·서명 조회 중
       suggestion = {suggestion} // 커서 뒤 회색 이어쓰기

@@ -157,6 +157,50 @@ const MailContactsView = () => {
     }
   };
 
+  /** pending 칩을 개인 연락처로 만든 뒤 실제 멤버로 바꾸는 변환. */
+  const resolveDraftMembers = async () => {
+    // 저장 전까지 칩만 있던 이메일의 개인 연락처 생성.
+    const pending = draftMembers.filter((member) => member.pending);
+    await Promise.all(
+      pending.map((member) =>
+        API.contactAPI
+          .createContact({
+            displayName: member.displayName || "",
+            email: member.email,
+          })
+          .catch(() => null)
+      )
+    );
+
+    let book = contacts; // 방금 만든 연락처가 포함된 주소록
+
+    if (pending.length > 0) {
+      // 방금 만든 연락처 id를 받으려고 다시 읽는 목록.
+      const listed = await API.contactAPI.listContacts();
+      book = listed.data ?? [];
+      setContacts(book);
+    }
+
+    // pending 칩을 방금 만든 연락처로 바꾸는 교체.
+    const resolved = draftMembers.map((member) => {
+      if (!member.pending) {
+        return member;
+      }
+
+      return (
+        book.find(
+          (contact) => contact.email.toLowerCase() === member.email.toLowerCase()
+        ) ?? member
+      );
+    });
+
+    if (resolved.some((member) => member.pending)) {
+      throw new Error("create");
+    }
+
+    return resolved;
+  };
+
   /** pending 이메일을 연락처로 만든 뒤 저장하는 그룹 멤버. */
   const handleSaveMembers = async () => {
     if (!selectedGroupId || !membersDirty) {
@@ -166,42 +210,7 @@ const MailContactsView = () => {
     setSavingMembers(true);
 
     try {
-      // 저장 전까지 칩만 있던 이메일의 개인 연락처 생성.
-      const pending = draftMembers.filter((member) => member.pending);
-      await Promise.all(
-        pending.map((member) =>
-          API.contactAPI
-            .createContact({
-              displayName: member.displayName || "",
-              email: member.email,
-            })
-            .catch(() => null)
-        )
-      );
-
-      let book = contacts; // 방금 만든 연락처가 포함된 주소록
-      if (pending.length > 0) {
-        // 방금 만든 연락처 id를 받으려고 다시 읽는 목록.
-        const listed = await API.contactAPI.listContacts();
-        book = listed.data ?? [];
-        setContacts(book);
-      }
-
-      // pending 칩을 방금 만든 연락처로 바꾸는 교체.
-      const resolved = draftMembers.map((member) => {
-        if (!member.pending) {
-          return member;
-        }
-
-        return (
-          book.find(
-            (contact) => contact.email.toLowerCase() === member.email.toLowerCase()
-          ) ?? member
-        );
-      });
-      if (resolved.some((member) => member.pending)) {
-        throw new Error("create");
-      }
+      const resolved = await resolveDraftMembers();
 
       // pending이 다 연락처가 된 뒤의 그룹 멤버 전체 저장.
       const response = await API.contactAPI.replaceMembers(
@@ -244,41 +253,53 @@ const MailContactsView = () => {
     });
   };
 
-  /** 이미 있으면 권한 변경을 묻는 공유 폼 제출. */
-  const handleShare = async (e) => {
-    e.preventDefault();
-
+  /** 공유 대상 USER_ID를 검사한 뒤 다듬은 USER_ID 조회. 막히면 빈 문자열 반환. */
+  const shareTargetId = () => {
     if (!selectedGroup) {
-      return;
+      return "";
     }
 
     const targetId = shareUserId.trim(); // 공유할 USER_ID
+
     if (!targetId) {
-      return;
+      return "";
     }
 
     if (targetId === selectedGroup.ownerUserId || targetId === myUserId) {
       window.alert("등록자나 본인에게는 공유할 수 없습니다.");
+      return "";
+    }
+
+    return targetId;
+  };
+
+  /** 이미 있으면 권한 변경을 묻는 공유 폼 제출. */
+  const handleShare = async (e) => {
+    e.preventDefault();
+
+    const targetId = shareTargetId();
+
+    if (!targetId) {
+      return;
+    }
+
+    const existing = shares.find(
+      (share) => share.sharedWithUserId.toLowerCase() === targetId.toLowerCase()
+    );
+
+    if (existing?.permission === sharePermission) {
+      window.alert("이미 공유된 사용자입니다.");
       return;
     }
 
     // 이미 공유된 사용자에게 권한만 바꿀지 묻는 확인.
-    const existing = shares.find(
-      (share) => share.sharedWithUserId.toLowerCase() === targetId.toLowerCase()
-    );
-    if (existing) {
-      if (existing.permission === sharePermission) {
-        window.alert("이미 공유된 사용자입니다.");
-        return;
-      }
-
-      if (
-        !window.confirm(
-          `이미 공유된 사용자입니다. 권한을 ${permissionLabel(sharePermission)}(으)로 변경할까요?`
-        )
-      ) {
-        return;
-      }
+    if (
+      existing &&
+      !window.confirm(
+        `이미 공유된 사용자입니다. 권한을 ${permissionLabel(sharePermission)}(으)로 변경할까요?`
+      )
+    ) {
+      return;
     }
 
     try {

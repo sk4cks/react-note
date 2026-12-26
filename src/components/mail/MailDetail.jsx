@@ -11,9 +11,13 @@ const MailDetail = ({
   message, // 제목·본문·첨부
   onBack, // 목록으로
   onReply, // 답장 작성
+  onReplyAll, // 전체 답장
+  onForward, // 전달
   onDelete, // 삭제
   onRestore, // 휴지통에서 복원
   deleting = false, // 삭제·복원 요청 중
+  forwarding = false, // 전달 준비 중
+  replyAllReady = true, // 내 메일 주소 조회 후 전체 답장
   folder = "inbox", // 이 메일이 있던 편지함
   onDownloadAttachment, // 첨부 다운로드
 }) => {
@@ -47,6 +51,7 @@ const MailDetail = ({
   }
 
   const attachments = message.attachments ?? [];
+  const busy = deleting || forwarding; // 삭제·복원·전달 중에는 다른 동작 막음
 
   return (
     <>
@@ -65,9 +70,9 @@ const MailDetail = ({
 
       <Card>
 
-        {/* 목록·복원·삭제·답장 */}
+        {/* 목록·복원·삭제·답장·전체 답장·전달 */}
         <Card.Header className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <Button variant="outline-secondary" size="sm" onClick = {onBack}>
+          <Button variant="outline-secondary" size="sm" disabled = {busy} onClick = {onBack}>
             ← 목록
           </Button>
           <div className="d-flex gap-2">
@@ -75,7 +80,7 @@ const MailDetail = ({
               <Button
                 variant="outline-secondary"
                 size="sm"
-                disabled = {deleting}
+                disabled = {busy}
                 onClick = {onRestore}
               >
                 복원
@@ -84,14 +89,34 @@ const MailDetail = ({
             <Button
               variant="outline-danger"
               size="sm"
-              disabled = {deleting}
+              disabled = {busy}
               onClick = {onDelete}
             >
               {folder === "trash" ? "완전히 삭제" : "삭제"}
             </Button>
-            <Button variant="outline-primary" size="sm" onClick = {onReply}>
-              답장
-            </Button>
+            {folder !== "trash" && (
+              <>
+                <Button variant="outline-primary" size="sm" disabled = {busy} onClick = {onReply}>
+                  답장
+                </Button>
+                <Button
+                  variant="outline-primary"
+                  size="sm"
+                  disabled = {busy || !replyAllReady}
+                  onClick = {onReplyAll}
+                >
+                  전체 답장
+                </Button>
+                <Button
+                  variant="outline-primary"
+                  size="sm"
+                  disabled = {busy}
+                  onClick = {onForward}
+                >
+                  전달
+                </Button>
+              </>
+            )}
           </div>
         </Card.Header>
 
@@ -158,6 +183,7 @@ const MailDetail = ({
                         variant="link"
                         size="sm"
                         className="p-0"
+                        disabled = {busy}
                         onClick = {() => onDownloadAttachment(attachment)}
                       >
                         다운로드
