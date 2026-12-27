@@ -23,6 +23,13 @@ const mailAPI = {
       { params: { folder }, responseType: "blob" }
     ),
 
+  /** 메일 원본 .eml 다운로드. */
+  downloadRawMessage: (id, folder = "inbox") =>
+    httpClient.get(`/api/mail/messages/${id}/raw`, {
+      params: { folder },
+      responseType: "blob",
+    }),
+
   /** 메일 발송. */
   sendMail: (payload) =>
     httpClient.post("/api/mail/send", payload),

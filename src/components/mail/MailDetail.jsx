@@ -1,7 +1,32 @@
+import { useEffect, useState } from "react";
 import { Alert, Button, Card, Spinner } from "react-bootstrap";
 import { formatBytes } from "@/utils/mailAttachment";
 import MailHtmlBody from "./MailHtmlBody";
 import MailPlainBody from "./MailPlainBody";
+
+/** 상세 더보기 메뉴를 여는 세로 점 아이콘. */
+const MoreIcon = () => {
+  return (
+    <svg width="20" height="20" viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M480-160q-33 0-56.5-23.5T400-240q0-33 23.5-56.5T480-320q33 0 56.5 23.5T560-240q0 33-23.5 56.5T480-160Zm0-240q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm0-240q-33 0-56.5-23.5T400-720q0-33 23.5-56.5T480-800q33 0 56.5 23.5T560-720q0 33-23.5 56.5T480-640Z"
+      />
+    </svg>
+  );
+};
+
+/** 더보기 메뉴의 다운로드 아이콘. */
+const DownloadIcon = () => {
+  return (
+    <svg width="18" height="18" viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"
+      />
+    </svg>
+  );
+};
 
 /** 메일 한 통(제목·본문·첨부). */
 const MailDetail = ({
@@ -13,6 +38,7 @@ const MailDetail = ({
   onReply, // 답장 작성
   onReplyAll, // 전체 답장
   onForward, // 전달
+  onDownloadEml, // 원본 .eml 다운로드
   onDelete, // 삭제
   onRestore, // 휴지통에서 복원
   deleting = false, // 삭제·복원 요청 중
@@ -21,6 +47,20 @@ const MailDetail = ({
   folder = "inbox", // 이 메일이 있던 편지함
   onDownloadAttachment, // 첨부 다운로드
 }) => {
+  const [moreOpen, setMoreOpen] = useState(false); // 더보기 메뉴 열림
+
+  /** 더보기 메뉴가 열린 동안 바깥 클릭으로 닫기. */
+  useEffect(() => {
+    if (!moreOpen) {
+      return;
+    }
+
+    const close = () => setMoreOpen(false);
+    document.addEventListener("click", close);
+
+    return () => document.removeEventListener("click", close);
+  }, [moreOpen]);
+
   if (loading) {
     return (
       <div className="text-center py-5">
@@ -70,7 +110,7 @@ const MailDetail = ({
 
       <Card>
 
-        {/* 목록·복원·삭제·답장·전체 답장·전달 */}
+        {/* 목록·복원·삭제·답장·전체 답장·전달·더보기 */}
         <Card.Header className="d-flex justify-content-between align-items-center flex-wrap gap-2">
           <Button variant="outline-secondary" size="sm" disabled = {busy} onClick = {onBack}>
             ← 목록
@@ -117,6 +157,39 @@ const MailDetail = ({
                 </Button>
               </>
             )}
+            <div className="position-relative">
+              <button
+                type="button"
+                className="btn btn-sm btn-link text-secondary p-1 d-inline-flex"
+                aria-label="더보기"
+                disabled = {busy}
+                onClick = {(e) => {
+                  e.stopPropagation();
+                  setMoreOpen((open) => !open);
+                }}
+              >
+                <MoreIcon />
+              </button>
+              {moreOpen && (
+                <div
+                  className="position-absolute end-0 mt-1 bg-white border rounded shadow-sm p-1 text-nowrap"
+                  style = {{ zIndex: 20 }}
+                >
+                  <button
+                    type="button"
+                    className="dropdown-item d-flex align-items-center gap-2 rounded px-3 py-2"
+                    onClick = {(e) => {
+                      e.stopPropagation();
+                      setMoreOpen(false);
+                      onDownloadEml();
+                    }}
+                  >
+                    <DownloadIcon />
+                    메일 다운로드 (.eml)
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </Card.Header>
 

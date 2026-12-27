@@ -75,6 +75,16 @@ const quotedMailHtml = (message) => {
   return `<p><br></p>${header}<p><br></p>${originalBodyHtml(message)}`;
 };
 
+/** blob을 파일 이름으로 저장하는 다운로드. */
+const saveBlob = (blob, filename) => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
 /** 계정 메일 주소 조회. 전체 답장에서 내 주소를 빼는 값. */
 const readMailAddress = async () => {
   const response = await API.userAPI.getAccount();
@@ -225,13 +235,23 @@ const MailDetailView = () => {
       activeFolder
     );
 
-    // blob URL로 받는 다운로드.
-    const url = URL.createObjectURL(response.data);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = attachment.filename;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveBlob(response.data, attachment.filename);
+  };
+
+  /** 메일 원본을 제목 이름의 .eml 파일로 받는 다운로드. */
+  const handleDownloadEml = async () => {
+    if (deleting || forwarding) {
+      return;
+    }
+
+    try {
+      const response = await API.mailAPI.downloadRawMessage(id, activeFolder);
+      saveBlob(response.data, `${(message.subject ?? "").trim() || "메일"}.eml`);
+
+    } catch (error) {
+      console.error(error);
+      alert("메일 원본을 받지 못했습니다.");
+    }
   };
 
   /** 휴지통이 아니면 휴지통으로 옮기고, 휴지통이면 완전히 지우는 삭제. */
@@ -404,6 +424,7 @@ const MailDetailView = () => {
       }} // 전달
       forwarding = {forwarding}
       replyAllReady = {accountReady}
+      onDownloadEml = {handleDownloadEml} // 더보기 > 메일 다운로드 (.eml)
       onDelete = {handleDelete} // 삭제
       onRestore = {handleRestore} // 휴지통에서 복원
       deleting = {deleting} // 삭제·복원 요청 중
