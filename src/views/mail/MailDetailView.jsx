@@ -192,7 +192,7 @@ const MailDetailView = () => {
 
   /** 전체 답장이 있는 편지함에서 내 메일 주소가 아직 없으면 조회. 실패하면 다음 메일에서 다시 조회. */
   useEffect(() => {
-    if (activeFolder === "draft" || activeFolder === "trash" || myMail) {
+    if (activeFolder === "draft" || activeFolder === "trash" || activeFolder === "scheduled" || myMail) {
       return;
     }
 
@@ -254,19 +254,21 @@ const MailDetailView = () => {
     }
   };
 
-  /** 휴지통이 아니면 휴지통으로 옮기고, 휴지통이면 완전히 지우는 삭제. */
+  /** 휴지통이면 완전히, 그 외는 휴지통으로 옮기는 삭제. 예약편지함은 초안으로 만든 뒤 휴지통 이동. */
   const handleDelete = async () => {
     if (deleting || forwarding) {
       return;
     }
 
-    if (
-      !window.confirm(
-        activeFolder === "trash"
-          ? "휴지통에서 완전히 삭제할까요? 되돌릴 수 없습니다."
-          : "삭제하시겠습니까?"
-      )
-    ) {
+    let confirmMessage = "삭제하시겠습니까?";
+
+    if (activeFolder === "trash") {
+      confirmMessage = "휴지통에서 완전히 삭제할까요? 되돌릴 수 없습니다.";
+    } else if (activeFolder === "scheduled") {
+      confirmMessage = "예약을 취소하고 휴지통으로 옮길까요?";
+    }
+
+    if (!window.confirm(confirmMessage)) {
       return;
     }
 
@@ -278,8 +280,38 @@ const MailDetailView = () => {
         state: { folder: activeFolder, refreshFolders: Date.now() },
       });
 
-    } catch {
+    } catch (err) {
+      const message = err.response?.data?.message;
+
+      if (activeFolder === "scheduled" && message) {
+        alert(message);
+      }
+
       setError("delete");
+      setDeleting(false);
+    }
+  };
+
+  /** 예약을 임시보관함 초안으로 옮기고 그 초안을 여는 예약 취소. */
+  const handleCancelSchedule = async () => {
+    if (deleting) {
+      return;
+    }
+
+    if (!window.confirm("예약을 취소하고 임시보관함으로 옮길까요?")) {
+      return;
+    }
+
+    setDeleting(true);
+
+    try {
+      const response = await API.mailAPI.cancelSchedule(id);
+      navigate(`/mail/compose?draftId=${encodeURIComponent(response.data.id)}`, {
+        state: { fromDraft: true },
+      });
+
+    } catch (err) {
+      alert(err.response?.data?.message || "예약을 취소하지 못했습니다.");
       setDeleting(false);
     }
   };
@@ -426,6 +458,7 @@ const MailDetailView = () => {
       replyAllReady = {accountReady}
       onDownloadEml = {handleDownloadEml} // 더보기 > 메일 다운로드 (.eml)
       onDelete = {handleDelete} // 삭제
+      onCancelSchedule = {handleCancelSchedule} // 예약편지함 > 예약 취소
       onRestore = {handleRestore} // 휴지통에서 복원
       deleting = {deleting} // 삭제·복원 요청 중
       folder = {activeFolder} // 이 메일이 있던 편지함

@@ -34,6 +34,14 @@ const mailAPI = {
   sendMail: (payload) =>
     httpClient.post("/api/mail/send", payload),
 
+  /** 고른 시각에 보내는 보내기 예약. */
+  scheduleMail: (mail, sendAt) =>
+    httpClient.post("/api/mail/schedules", { mail, sendAt }),
+
+  /** 예약을 임시보관함 초안으로 옮기는 취소. */
+  cancelSchedule: (id) =>
+    httpClient.post(`/api/mail/schedules/${id}/cancel`),
+
   /** 휴지통이 아니면 휴지통으로 옮기는 메일 삭제. */
   deleteMessages: (folder, ids) =>
     httpClient.post("/api/mail/messages/delete", { folder, ids }),

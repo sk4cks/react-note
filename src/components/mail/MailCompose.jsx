@@ -91,10 +91,12 @@ const MailCompose = ({
   onChange, // 폼 한 칸 수정
   onAttachmentsChange, // 첨부 목록 수정
   onSubmit, // 발송
+  onSchedule, // 고른 시각으로 보내기 예약
   onCancel, // 목록으로
   onDelete = null, // 임시보관함 초안 삭제. 새 메일에는 없음
   title = "새 메일", // 새 메일·답장·전체 답장·전달·초안
   sending = false, // 발송 요청 중
+  scheduling = false, // 예약 요청 중
   deleting = false, // 초안 삭제 요청 중
   onSuggest, // 수신자 자동완성 조회
   error = null, // google | generic | load | delete | 서버 메시지
@@ -127,6 +129,21 @@ const MailCompose = ({
   const [fileDrag, setFileDrag] = useState(false); // 파일을 카드 위에 끌고 있음
   const dragDepthRef = useRef(0); // 자식 enter/leave가 겹쳐도 테두리를 유지
   const inlineImagesRef = useRef([]); // 자리표시자 → 원본 data URL
+  const [scheduleOpen, setScheduleOpen] = useState(false); // 예약 시각 고르는 줄
+  const [scheduleAt, setScheduleAt] = useState(""); // datetime-local 값
+  const busy = sending || scheduling || deleting; // 보내기·예약·초안 삭제 중에는 다른 동작 막음
+
+  /** 다음 정시를 datetime-local 값으로 채우는 예약 시각 열기. */
+  const openSchedule = () => {
+    const next = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+
+    next.setHours(next.getHours() + 1, 0, 0, 0);
+    setScheduleAt(
+      `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}T${pad(next.getHours())}:${pad(next.getMinutes())}`
+    );
+    setScheduleOpen(true);
+  };
 
   useEffect(() => {
     if ((form.cc?.length ?? 0) > 0) {
@@ -563,7 +580,7 @@ const MailCompose = ({
               type="button"
               variant="outline-danger"
               size="sm"
-              disabled = {sending || deleting}
+              disabled = {busy}
               onClick = {onDelete}
             >
               삭제
@@ -790,12 +807,51 @@ const MailCompose = ({
             )}
           </div>
 
-          {/* 보내기·취소·임시저장 상태 */}
+          {/* 예약 시각 고르기 */}
+          {scheduleOpen && (
+            <div className="d-flex align-items-center flex-wrap gap-2 mb-3">
+              <Form.Control
+                type="datetime-local"
+                className="w-auto"
+                value = {scheduleAt}
+                disabled = {busy}
+                onChange = {(e) => setScheduleAt(e.target.value)}
+              />
+              <Button
+                type="button"
+                variant="primary"
+                disabled = {busy || !scheduleAt}
+                onClick = {() => onSchedule(scheduleAt)}
+              >
+                {scheduling ? "예약 중..." : "예약하기"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline-secondary"
+                disabled = {scheduling}
+                onClick = {() => setScheduleOpen(false)}
+              >
+                닫기
+              </Button>
+            </div>
+          )}
+
+          {/* 보내기·예약·취소·임시저장 상태 */}
           <div className="d-flex align-items-center gap-2">
-            <Button type="submit" variant="primary" disabled = {sending || deleting}>
+            <Button type="submit" variant="primary" disabled = {busy}>
               {sending ? "보내는 중..." : "보내기"}
             </Button>
-            <Button type="button" variant="outline-secondary" disabled = {deleting} onClick = {onCancel}>
+            {!scheduleOpen && (
+              <Button
+                type="button"
+                variant="outline-primary"
+                disabled = {busy}
+                onClick = {openSchedule}
+              >
+                예약
+              </Button>
+            )}
+            <Button type="button" variant="outline-secondary" disabled = {deleting || scheduling} onClick = {onCancel}>
               취소
             </Button>
             {saveStatus === "saving" && (

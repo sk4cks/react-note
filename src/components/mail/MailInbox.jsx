@@ -1,6 +1,6 @@
 /** 아래로 내리면 이어 불러오는 메일 목록. */
 import { Alert, Button, Form, ListGroup, OverlayTrigger, Spinner, Tooltip } from "react-bootstrap";
-import { formatMailDate } from "../../temp_data/mailData";
+import { formatMailDate, formatScheduleDate } from "../../temp_data/mailData";
 
 /** 휴지통에서 편지함으로 되돌리는 목록 줄 복원 아이콘. */
 const RestoreIcon = () => {
@@ -144,13 +144,13 @@ const MailInbox = ({
               <div className="mail-list-main flex-grow-1">
                 <div className="d-flex justify-content-between align-items-center gap-2">
                   <span className="mail-from text-truncate">
-                    {folder === "sent" || folder === "draft"
+                    {folder === "sent" || folder === "draft" || folder === "scheduled"
                       ? (msg.to?.trim() || "받는 사람 없음")
                       : msg.from}
                   </span>
                   <div className="mail-list-aside">
                     <small className="mail-date text-muted">
-                      {formatMailDate(msg.date)}
+                      {folder === "scheduled" ? formatScheduleDate(msg.date) : formatMailDate(msg.date)}
                     </small>
                     {folder === "trash" && (
                       <OverlayTrigger

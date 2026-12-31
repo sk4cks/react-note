@@ -3,7 +3,7 @@ import { Outlet } from "react-router-dom";
 import { Button, Col, ListGroup, Row } from "react-bootstrap";
 
 const MailLayout = ({
-  folders, // 받은·보낸·임시·휴지통
+  folders, // 받은·보낸·예약·임시·휴지통
   folderCounts, // 폴더 id별 뱃지 건수
   activeFolder, // 지금 선택된 편지함
   pathname, // 주소록 화면인지 구분

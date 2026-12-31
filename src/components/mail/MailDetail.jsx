@@ -40,6 +40,7 @@ const MailDetail = ({
   onForward, // 전달
   onDownloadEml, // 원본 .eml 다운로드
   onDelete, // 삭제
+  onCancelSchedule, // 예약편지함 > 예약 취소
   onRestore, // 휴지통에서 복원
   deleting = false, // 삭제·복원 요청 중
   forwarding = false, // 전달 준비 중
@@ -92,6 +93,7 @@ const MailDetail = ({
 
   const attachments = message.attachments ?? [];
   const busy = deleting || forwarding; // 삭제·복원·전달 중에는 다른 동작 막음
+  const scheduled = folder === "scheduled"; // 예약편지함은 답장·전달·원본 없음
 
   return (
     <>
@@ -108,14 +110,31 @@ const MailDetail = ({
         </Alert>
       )}
 
+      {/* 예약편지함 > 발송 중·발송 실패 */}
+      {scheduled && message.preview && (
+        <Alert variant="warning" className="mb-2">
+          {message.preview}
+        </Alert>
+      )}
+
       <Card>
 
-        {/* 목록·복원·삭제·답장·전체 답장·전달·더보기 */}
+        {/* 목록·예약 취소·복원·삭제·답장·전체 답장·전달·더보기 */}
         <Card.Header className="d-flex justify-content-between align-items-center flex-wrap gap-2">
           <Button variant="outline-secondary" size="sm" disabled = {busy} onClick = {onBack}>
             ← 목록
           </Button>
           <div className="d-flex gap-2">
+            {scheduled && (
+              <Button
+                variant="outline-secondary"
+                size="sm"
+                disabled = {busy}
+                onClick = {onCancelSchedule}
+              >
+                예약 취소
+              </Button>
+            )}
             {folder === "trash" && (
               <Button
                 variant="outline-secondary"
@@ -134,7 +153,7 @@ const MailDetail = ({
             >
               {folder === "trash" ? "완전히 삭제" : "삭제"}
             </Button>
-            {folder !== "trash" && (
+            {folder !== "trash" && !scheduled && (
               <>
                 <Button variant="outline-primary" size="sm" disabled = {busy} onClick = {onReply}>
                   답장
@@ -157,39 +176,41 @@ const MailDetail = ({
                 </Button>
               </>
             )}
-            <div className="position-relative">
-              <button
-                type="button"
-                className="btn btn-sm btn-link text-secondary p-1 d-inline-flex"
-                aria-label="더보기"
-                disabled = {busy}
-                onClick = {(e) => {
-                  e.stopPropagation();
-                  setMoreOpen((open) => !open);
-                }}
-              >
-                <MoreIcon />
-              </button>
-              {moreOpen && (
-                <div
-                  className="position-absolute end-0 mt-1 bg-white border rounded shadow-sm p-1 text-nowrap"
-                  style = {{ zIndex: 20 }}
+            {!scheduled && (
+              <div className="position-relative">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-link text-secondary p-1 d-inline-flex"
+                  aria-label="더보기"
+                  disabled = {busy}
+                  onClick = {(e) => {
+                    e.stopPropagation();
+                    setMoreOpen((open) => !open);
+                  }}
                 >
-                  <button
-                    type="button"
-                    className="dropdown-item d-flex align-items-center gap-2 rounded px-3 py-2"
-                    onClick = {(e) => {
-                      e.stopPropagation();
-                      setMoreOpen(false);
-                      onDownloadEml();
-                    }}
+                  <MoreIcon />
+                </button>
+                {moreOpen && (
+                  <div
+                    className="position-absolute end-0 mt-1 bg-white border rounded shadow-sm p-1 text-nowrap"
+                    style = {{ zIndex: 20 }}
                   >
-                    <DownloadIcon />
-                    메일 다운로드 (.eml)
-                  </button>
-                </div>
-              )}
-            </div>
+                    <button
+                      type="button"
+                      className="dropdown-item d-flex align-items-center gap-2 rounded px-3 py-2"
+                      onClick = {(e) => {
+                        e.stopPropagation();
+                        setMoreOpen(false);
+                        onDownloadEml();
+                      }}
+                    >
+                      <DownloadIcon />
+                      메일 다운로드 (.eml)
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </Card.Header>
 
@@ -198,9 +219,11 @@ const MailDetail = ({
           {/* 제목과 수신 정보 */}
           <h5 className="mb-3">{message.subject}</h5>
           <div className="mail-meta text-muted small mb-3">
-            <div>
-              <strong>보낸 사람:</strong> {message.from} &lt;{message.fromEmail}&gt;
-            </div>
+            {!scheduled && (
+              <div>
+                <strong>보낸 사람:</strong> {message.from} &lt;{message.fromEmail}&gt;
+              </div>
+            )}
             <div>
               <strong>받는 사람:</strong> {message.to}
             </div>
@@ -209,13 +232,13 @@ const MailDetail = ({
                 <strong>참조:</strong> {message.cc}
               </div>
             ) : null}
-            {message.folder === "sent" && message.bcc ? (
+            {(message.folder === "sent" || scheduled) && message.bcc ? (
               <div>
                 <strong>숨은 참조:</strong> {message.bcc}
               </div>
             ) : null}
             <div>
-              <strong>날짜:</strong>{" "}
+              <strong>{scheduled ? "예약 시각" : "날짜"}:</strong>{" "}
               {new Date(message.date).toLocaleString("ko-KR")}
             </div>
           </div>

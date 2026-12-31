@@ -41,7 +41,7 @@ const MailLayoutView = () => {
 
   return (
     <MailLayout
-      folders = {mailFolders} // 받은·보낸·임시·휴지통
+      folders = {mailFolders} // 받은·보낸·예약·임시·휴지통
       folderCounts = {folderCounts} // 폴더 id별 뱃지 건수
       activeFolder = {activeFolder} // 지금 선택된 편지함
       pathname = {location.pathname} // 주소록 화면인지 구분

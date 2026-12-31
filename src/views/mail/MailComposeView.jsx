@@ -254,6 +254,7 @@ const MailComposeView = () => {
   const [form, setForm] = useState(() => replyForm(reply));
   const [attachments, setAttachments] = useState(reply.attachments ?? []);
   const [sending, setSending] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState(null); // google | generic | load | delete | 서버 메시지
   const [draftId, setDraftId] = useState(draftIdFromRoute);
@@ -350,7 +351,7 @@ const MailComposeView = () => {
   }, [location.key]);
 
   draftIdRef.current = draftId;
-  sendingRef.current = sending;
+  sendingRef.current = sending || scheduling;
   loadingDraftRef.current = loadingDraft;
   loadingSignatureRef.current = loadingSignature;
   fromDraftRef.current = fromDraft;
@@ -792,7 +793,7 @@ const MailComposeView = () => {
   }, [loadingDraft, loadingSignature]);
 
   useEffect(() => {
-    if (loadingDraft || loadingSignature || sending || !dirtyRef.current) {
+    if (loadingDraft || loadingSignature || sending || scheduling || !dirtyRef.current) {
       return;
     }
 
@@ -801,7 +802,7 @@ const MailComposeView = () => {
     }, AUTOSAVE_MS);
 
     return () => clearTimeout(timer);
-  }, [form, attachments, loadingDraft, loadingSignature, sending]);
+  }, [form, attachments, loadingDraft, loadingSignature, sending, scheduling]);
 
   useEffect(() => {
     if (loadingDraft || loadingSignature || error === "load") {
@@ -913,7 +914,7 @@ const MailComposeView = () => {
   const handleDelete = async () => {
     const id = draftIdRef.current || draftIdFromRoute;
 
-    if (!id || sending || deleting) {
+    if (!id || sending || scheduling || deleting) {
       return;
     }
 
@@ -946,6 +947,10 @@ const MailComposeView = () => {
 
   /** 수정분이 있으면 저장이 끝난 뒤 이동하는 목록 복귀. */
   const handleCancel = async () => {
+    if (scheduling) {
+      return;
+    }
+
     while (inFlightRef.current) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
@@ -1061,6 +1066,76 @@ const MailComposeView = () => {
     }
   };
 
+  /** 고른 시각으로 예약을 걸고 예약편지함으로 가는 보내기 예약. */
+  const handleSchedule = async (value) => {
+    if (sending || scheduling || deleting) {
+      return;
+    }
+
+    if (!validateSendForm()) {
+      return;
+    }
+
+    const sendAt = new Date(value);
+    const yearAhead = new Date();
+
+    yearAhead.setFullYear(yearAhead.getFullYear() + 1);
+
+    if (Number.isNaN(sendAt.getTime()) || sendAt.getTime() <= Date.now()) {
+      alert("예약 시각은 지금 이후로 골라 주세요.");
+      return;
+    }
+
+    if (sendAt.getTime() > yearAhead.getTime()) {
+      alert("예약 시각은 1년 안으로 골라 주세요.");
+      return;
+    }
+
+    if (!window.confirm(`${sendAt.toLocaleString("ko-KR")}에 보내도록 예약할까요?`)) {
+      return;
+    }
+
+    skipSaveRef.current = true;
+    setScheduling(true);
+    setError(null);
+
+    try {
+      while (inFlightRef.current) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+
+      const body = isEmptyMailHtml(form.body)
+        ? "<p></p>"
+        : sanitizeMailHtml(form.body);
+
+      await API.mailAPI.scheduleMail(
+        {
+          to: form.to ?? [],
+          cc: form.cc ?? [],
+          bcc: form.bcc ?? [],
+          subject: form.subject,
+          body,
+          attachments: attachments.map(({ filename, contentType, contentBase64 }) => ({
+            filename,
+            contentType,
+            contentBase64,
+          })),
+          draftId: draftIdRef.current || undefined,
+        },
+        sendAt.toISOString()
+      );
+      clearComposeSession();
+      navigate("/mail", { state: { folder: "scheduled", refreshFolders: Date.now() } });
+
+    } catch (err) {
+      skipSaveRef.current = false;
+      setError(sendErrorFrom(err));
+
+    } finally {
+      setScheduling(false);
+    }
+  };
+
   return (
     <MailCompose
       form = {form} // 받는 사람·제목·본문
@@ -1068,10 +1143,12 @@ const MailComposeView = () => {
       onChange = {handleChange} // 폼 한 칸 수정
       onAttachmentsChange = {handleAttachmentsChange} // 첨부 목록 수정
       onSubmit = {handleSubmit} // 발송
+      onSchedule = {handleSchedule} // 고른 시각으로 보내기 예약
       onCancel = {handleCancel} // 목록으로
       onDelete = {fromDraft ? handleDelete : null} // 임시보관함에서 연 초안만 삭제
       title = {composeTitle} // 새 메일·답장·전체 답장·전달·초안
       sending = {sending} // 발송 요청 중
+      scheduling = {scheduling} // 예약 요청 중
       deleting = {deleting} // 초안 삭제 요청 중
       onSuggest = {suggestRecipients} // 수신자 자동완성 조회
       error = {error} // google | generic | load | delete | 서버 메시지

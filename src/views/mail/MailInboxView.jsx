@@ -1,4 +1,4 @@
-/** 메일 목록(받은·보낸·임시보관함). 상단 Mail / 로그인 후 / 왼쪽 편지함. */
+/** 메일 목록(받은·보낸·예약·임시보관함). 상단 Mail / 로그인 후 / 왼쪽 편지함. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API } from "@/api";
@@ -75,7 +75,7 @@ const MailInboxView = () => {
     setSelectedIds([]);
   }, [folder]);
 
-  /** 휴지통이 아니면 휴지통으로 옮기고, 휴지통이면 완전히 지우는 삭제. */
+  /** 휴지통이면 완전히, 그 외는 휴지통으로 옮기는 삭제. 예약편지함은 초안으로 만든 뒤 휴지통 이동. */
   const deleteMessages = async (ids) => {
     if (ids.length === 0 || deleting) {
       return;
@@ -88,6 +88,11 @@ const MailInboxView = () => {
         ids.length === 1
           ? "휴지통에서 완전히 삭제할까요? 되돌릴 수 없습니다."
           : `선택한 ${ids.length}통을 휴지통에서 완전히 삭제할까요? 되돌릴 수 없습니다.`;
+    } else if (folder === "scheduled") {
+      confirmMessage =
+        ids.length === 1
+          ? "예약을 취소하고 휴지통으로 옮길까요?"
+          : `선택한 ${ids.length}통의 예약을 취소하고 휴지통으로 옮길까요?`;
     } else if (ids.length > 1) {
       confirmMessage = `선택한 ${ids.length}통을 삭제하시겠습니까?`;
     }
@@ -108,7 +113,13 @@ const MailInboxView = () => {
         state: { folder, refreshFolders: Date.now() },
       });
 
-    } catch {
+    } catch (err) {
+      const message = err.response?.data?.message;
+
+      if (folder === "scheduled" && message) {
+        alert(message);
+      }
+
       setError("delete");
 
     } finally {
