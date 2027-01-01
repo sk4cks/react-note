@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { API } from "@/api";
 import MailContacts from "../../components/mail/MailContacts";
 import { contactKey } from "../../components/mail/MailGroupMemberField";
+import i18n from "../../i18n";
+import { apiErrorMessage } from "../../utils/apiError";
 
 const emptyContact = { displayName: "", email: "" }; // 연락처 추가 폼 초기값
 
@@ -36,7 +38,7 @@ const membersSignature = (members) => {
 
 /** WRITE/READ를 화면에 쓸 말로. */
 const permissionLabel = (permission) => {
-  return permission === "WRITE" ? "수정" : "읽기";
+  return permission === "WRITE" ? i18n.t("contacts.write") : i18n.t("contacts.read");
 };
 
 const MailContactsView = () => {
@@ -78,8 +80,8 @@ const MailContactsView = () => {
       setContacts(contactRes.data ?? []);
       setGroups(groupRes.data ?? []);
 
-    } catch {
-      setError("주소록을 불러오지 못했습니다.");
+    } catch (error) {
+      setError(apiErrorMessage(error, "contacts.loadFailed"));
 
     } finally {
       setLoading(false);
@@ -122,14 +124,14 @@ const MailContactsView = () => {
       setContactForm(emptyContact);
       await load();
 
-    } catch {
-      setError("연락처를 저장하지 못했습니다.");
+    } catch (error) {
+      setError(apiErrorMessage(error, "contacts.saveFailed"));
     }
   };
 
   /** 개인 연락처 삭제. */
   const handleDeleteContact = async (id) => {
-    if (!window.confirm("연락처를 삭제할까요?")) {
+    if (!window.confirm(i18n.t("contacts.deleteConfirm"))) {
       return;
     }
 
@@ -137,8 +139,8 @@ const MailContactsView = () => {
       await API.contactAPI.deleteContact(id);
       await load();
 
-    } catch {
-      setError("연락처를 삭제하지 못했습니다.");
+    } catch (error) {
+      setError(apiErrorMessage(error, "contacts.deleteFailed"));
     }
   };
 
@@ -152,8 +154,8 @@ const MailContactsView = () => {
       await load();
       setSelectedGroupId(response.data?.id ?? null);
 
-    } catch {
-      setError("그룹을 만들지 못했습니다.");
+    } catch (error) {
+      setError(apiErrorMessage(error, "contacts.groupCreateFailed"));
     }
   };
 
@@ -225,8 +227,8 @@ const MailContactsView = () => {
         )
       );
 
-    } catch {
-      setError("그룹 멤버를 저장하지 못했습니다.");
+    } catch (error) {
+      setError(apiErrorMessage(error, "contacts.membersSaveFailed"));
 
     } finally {
       setSavingMembers(false);
@@ -266,7 +268,7 @@ const MailContactsView = () => {
     }
 
     if (targetId === selectedGroup.ownerUserId || targetId === myUserId) {
-      window.alert("등록자나 본인에게는 공유할 수 없습니다.");
+      window.alert(i18n.t("contacts.shareSelf"));
       return "";
     }
 
@@ -288,7 +290,7 @@ const MailContactsView = () => {
     );
 
     if (existing?.permission === sharePermission) {
-      window.alert("이미 공유된 사용자입니다.");
+      window.alert(i18n.t("contacts.alreadyShared"));
       return;
     }
 
@@ -296,7 +298,7 @@ const MailContactsView = () => {
     if (
       existing &&
       !window.confirm(
-        `이미 공유된 사용자입니다. 권한을 ${permissionLabel(sharePermission)}(으)로 변경할까요?`
+        i18n.t("contacts.changeShare", { permission: permissionLabel(sharePermission) })
       )
     ) {
       return;
@@ -306,8 +308,8 @@ const MailContactsView = () => {
       await applyShare(targetId, sharePermission);
       setShareUserId("");
 
-    } catch {
-      setError("그룹을 공유하지 못했습니다. USER_ID를 확인해 주세요.");
+    } catch (error) {
+      setError(apiErrorMessage(error, "contacts.shareFailed"));
     }
   };
 
@@ -325,7 +327,7 @@ const MailContactsView = () => {
       await applyShare(share.sharedWithUserId, permission);
 
     } catch {
-      window.alert("공유 권한을 변경하지 못했습니다.");
+      window.alert(i18n.t("contacts.shareChangeFailed"));
     }
   };
 
@@ -341,7 +343,7 @@ const MailContactsView = () => {
       !!myUserId &&
       revoked?.sharedWithUserId === myUserId; // 공유받은 그룹에서 나가는지
 
-    if (!window.confirm(leaving ? "공유받은 그룹에서 나갈까요?" : "공유를 회수할까요?")) {
+    if (!window.confirm(leaving ? i18n.t("contacts.leaveConfirm") : i18n.t("contacts.revokeConfirm"))) {
       return;
     }
 
@@ -358,8 +360,8 @@ const MailContactsView = () => {
 
       setShares((prev) => prev.filter((share) => share.id !== shareId));
 
-    } catch {
-      setError("공유를 회수하지 못했습니다.");
+    } catch (error) {
+      setError(apiErrorMessage(error, "contacts.revokeFailed"));
     }
   };
 
@@ -388,8 +390,8 @@ const MailContactsView = () => {
       );
       setRenameDraft(savedName);
 
-    } catch {
-      setError("그룹 이름을 바꾸지 못했습니다.");
+    } catch (error) {
+      setError(apiErrorMessage(error, "contacts.renameFailed"));
 
     } finally {
       setSavingName(false);
@@ -404,7 +406,7 @@ const MailContactsView = () => {
 
     if (
       !window.confirm(
-        `'${selectedGroup.name}' 그룹을 삭제할까요? 멤버와 공유도 함께 삭제됩니다.`
+        i18n.t("contacts.deleteGroupConfirm", { name: selectedGroup.name })
       )
     ) {
       return;
@@ -415,8 +417,8 @@ const MailContactsView = () => {
       setSelectedGroupId(null);
       await load();
 
-    } catch {
-      setError("그룹을 삭제하지 못했습니다.");
+    } catch (error) {
+      setError(apiErrorMessage(error, "contacts.deleteGroupFailed"));
     }
   };
 

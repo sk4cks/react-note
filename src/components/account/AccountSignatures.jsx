@@ -1,5 +1,6 @@
 /** 계정 서명 목록과 편집. 로그인 > 프로필 > 계정정보 > 서명. */
 import { Button, Form } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
 import SignatureEditor from "./SignatureEditor";
 
 /** 서명 목록, 사용 선택, 서명 편집. */
@@ -15,6 +16,7 @@ const AccountSignatures = ({
   handleSignatureBody, // 서명 본문 수정
   handleSave, // 서명 목록 저장
 }) => {
+  const { t } = useTranslation();
   const editing = signatures.find((item) => item.key === editingKey);
 
   return (
@@ -22,7 +24,7 @@ const AccountSignatures = ({
 
       {/* 서명 목록 */}
       <section className="account-card">
-        <h3>서명</h3>
+        <h3>{t("account.signatures")}</h3>
         <div className="account-signature-list">
           {signatures.map((item) => (
             <div
@@ -36,7 +38,7 @@ const AccountSignatures = ({
                 name="active-signature"
                 checked = {item.active}
                 disabled = {isSaving}
-                aria-label = {`${item.name || "서명"} 사용`}
+                aria-label = {t("account.signatureUse", { name: item.name || t("signature.defaultName") })}
                 onChange = {() => handleActiveSignature(item.key)}
               />
               <button
@@ -45,7 +47,7 @@ const AccountSignatures = ({
                 disabled = {isSaving}
                 onClick = {() => handleSelectSignature(item.key)}
               >
-                {item.name || "이름 없음"}
+                {item.name || t("account.unnamed")}
               </button>
             </div>
           ))}
@@ -57,7 +59,7 @@ const AccountSignatures = ({
               disabled = {isSaving}
               onChange = {() => handleActiveSignature(null)}
             />
-            사용 안 함
+            {t("account.noSignature")}
           </label>
         </div>
 
@@ -70,7 +72,7 @@ const AccountSignatures = ({
             disabled = {isSaving}
             onClick = {handleAddSignature}
           >
-            서명 추가
+            {t("account.addSignature")}
           </Button>
           {editingKey && (
             <Button
@@ -80,7 +82,7 @@ const AccountSignatures = ({
               disabled = {isSaving}
               onClick = {() => handleRemoveSignature(editingKey)}
             >
-              이 서명 삭제
+              {t("account.deleteSignature")}
             </Button>
           )}
         </div>
@@ -91,7 +93,7 @@ const AccountSignatures = ({
               value = {editing.name}
               disabled = {isSaving}
               maxLength = {40}
-              placeholder="서명 이름"
+              placeholder = {t("account.signatureName")}
               onChange = {(e) => handleSignatureName(editing.key, e.target.value)}
             />
             <SignatureEditor
@@ -102,14 +104,14 @@ const AccountSignatures = ({
           </>
         )}
         <Form.Text className="text-muted">
-          사용으로 고른 서명이 새 메일과 답장 아래에 들어갑니다.
+          {t("account.signatureHint")}
         </Form.Text>
       </section>
 
       {/* 저장 */}
       <div className="account-actions">
         <Button type="button" variant="primary" disabled = {isSaving} onClick = {handleSave}>
-          {isSaving ? "저장 중…" : "저장"}
+          {isSaving ? t("common.saving") : t("common.save")}
         </Button>
       </div>
     </div>

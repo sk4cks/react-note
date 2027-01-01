@@ -4,6 +4,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { API } from "@/api";
 import { consumePkceSession } from "@/oauth/pkce.js";
 import OAuthCallback from "../../components/auth/OAuthCallback";
+import i18n from "../../i18n";
+import { apiErrorMessage } from "../../utils/apiError";
 
 const OAuthCallbackView = () => {
   const [searchParams] = useSearchParams();
@@ -16,19 +18,19 @@ const OAuthCallbackView = () => {
     const oauthError = searchParams.get("error"); // IdP가 거절하면 옴
 
     if (oauthError) {
-      setError(searchParams.get("error_description") ?? oauthError);
+      setError(i18n.t("login.failed"));
       return;
     }
 
     if (!code || !state) {
-      setError("Missing authorization code or state.");
+      setError(i18n.t("oauth.missing"));
       return;
     }
 
     // 로그인 시작할 때 넣어 둔 verifier·state와 맞는지 확인.
     const { codeVerifier, state: savedState } = consumePkceSession();
     if (!codeVerifier || state !== savedState) {
-      setError("Invalid OAuth state. Please try logging in again.");
+      setError(i18n.t("oauth.invalidState"));
       return;
     }
 
@@ -49,7 +51,7 @@ const OAuthCallbackView = () => {
       })
       .catch((err) => {
         console.error(err);
-        setError("Token exchange failed.");
+        setError(apiErrorMessage(err, "oauth.tokenFailed"));
       });
   }, [searchParams, navigate]);
 

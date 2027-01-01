@@ -1,6 +1,7 @@
 /** 비밀번호 입력과 보기 아이콘. */
 import { useState } from "react";
 import { Form, InputGroup } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
 
 /** 가려진 비밀번호를 보는 눈 아이콘. */
 const EyeIcon = () => {
@@ -34,6 +35,7 @@ const PasswordField = ({
   autoComplete, // 브라우저 자동완성
   disabled, // 입력 잠금
 }) => {
+  const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   const showToggle = focused && Boolean(value);
@@ -63,7 +65,7 @@ const PasswordField = ({
         <button
           type="button"
           className="password-field-toggle"
-          aria-label = {visible ? "비밀번호 숨기기" : "비밀번호 보기"}
+          aria-label = {visible ? t("password.hide") : t("password.show")}
           aria-pressed = {visible}
           disabled = {disabled}
           onMouseDown = {(e) => e.preventDefault()}

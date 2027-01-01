@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { API } from "@/api";
 import { clearAuth } from "@/api/httpClient.js";
 import Account from "../../components/account/Account";
+import i18n from "../../i18n";
+import { apiErrorMessage } from "../../utils/apiError";
 
 const PROFILE_IMAGE_MAX_EDGE = 160; // 프로필 사진 긴 변
 
@@ -38,23 +40,7 @@ const resizeProfileImage = (file) => new Promise((resolve, reject) => {
 
 /** 저장 실패 응답에서 사용자가 볼 문구 조회. */
 const accountErrorMessage = (error) => {
-  const data = error.response?.data;
-
-  if (data?.message) {
-    return data.message;
-  }
-
-  const fieldMessage = data?.errors && Object.values(data.errors).find((value) => value);
-
-  if (fieldMessage) {
-    return fieldMessage;
-  }
-
-  if (!error.response) {
-    return "서버에 연결하지 못했습니다.";
-  }
-
-  return "저장에 실패했습니다.";
+  return apiErrorMessage(error, "account.saveFailed");
 };
 
 const AccountView = () => {
@@ -81,7 +67,7 @@ const AccountView = () => {
       .catch((error) => {
         if (!cancelled) {
           console.error(error);
-          alert("계정 정보를 불러오지 못했습니다.");
+          alert(i18n.t("account.loadFailed"));
         }
       });
 
@@ -109,7 +95,7 @@ const AccountView = () => {
   /** 고른 사진을 줄여 화면에 표시. */
   const handlePhotoChange = async (file) => {
     if (!file.type.startsWith("image/")) {
-      alert("사진 파일만 등록할 수 있습니다.");
+      alert(i18n.t("account.photoOnly"));
       return;
     }
 
@@ -121,7 +107,7 @@ const AccountView = () => {
 
     } catch (error) {
       console.error(error);
-      alert("사진을 읽지 못했습니다.");
+      alert(i18n.t("account.photoReadFailed"));
     }
   };
 
@@ -136,11 +122,11 @@ const AccountView = () => {
   /** 바뀐 사진 저장. */
   const handleSave = async () => {
     if (!photoDirty && !photoRemoved) {
-      alert("변경된 내용이 없습니다.");
+      alert(i18n.t("account.noChange"));
       return;
     }
 
-    if (!window.confirm("저장하시겠습니까?")) {
+    if (!window.confirm(i18n.t("account.saveConfirm"))) {
       return;
     }
 
@@ -158,7 +144,7 @@ const AccountView = () => {
       setSavedProfileImage(nextImage);
       setPhotoDirty(false);
       setPhotoRemoved(false);
-      alert("저장했습니다.");
+      alert(i18n.t("account.saved"));
 
     } catch (error) {
       console.error(error);
@@ -177,7 +163,7 @@ const AccountView = () => {
 
   /** 계정과 메일함을 지우고 로그아웃하는 탈퇴. */
   const handleWithdraw = async () => {
-    if (!window.confirm("탈퇴하면 계정과 메일함이 삭제됩니다. 계속할까요?")) {
+    if (!window.confirm(i18n.t("account.withdrawConfirm"))) {
       return;
     }
 
@@ -190,7 +176,7 @@ const AccountView = () => {
 
     } catch (error) {
       console.error(error);
-      alert(error.response?.data?.message || "탈퇴에 실패했습니다.");
+      alert(apiErrorMessage(error, "account.withdrawFailed"));
       setIsWithdrawing(false);
     }
   };

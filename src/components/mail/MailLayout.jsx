@@ -1,6 +1,7 @@
 /** 메일 왼쪽 편지함·주소록 + 오른쪽 내용. */
 import { Outlet } from "react-router-dom";
 import { Button, Col, ListGroup, Row } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
 
 const MailLayout = ({
   folders, // 받은·보낸·예약·임시·휴지통
@@ -11,6 +12,8 @@ const MailLayout = ({
   onSelectFolder, // 편지함 이동
   onContacts, // 주소록 이동
 }) => {
+  const { t } = useTranslation();
+
   return (
     <div className="container mail-container text-start py-3">
       <Row className="g-3">
@@ -18,7 +21,7 @@ const MailLayout = ({
         {/* 왼쪽 편지함 */}
         <Col md = {3}>
           <Button variant="primary" className="w-100 mb-3" onClick = {onCompose}>
-            메일 쓰기
+            {t("folder.compose")}
           </Button>
           <ListGroup>
             {folders.map((folder) => {
@@ -33,7 +36,7 @@ const MailLayout = ({
                   onClick = {() => onSelectFolder(folder.id)}
                   className="d-flex justify-content-between align-items-center"
                 >
-                  <span>{folder.label}</span>
+                  <span>{t(`folder.${folder.id}`)}</span>
                   {showBadge && (
                     <span
                       className = {`badge rounded-pill ${
@@ -53,7 +56,7 @@ const MailLayout = ({
               active = {pathname === "/mail/contacts"}
               onClick = {onContacts}
             >
-              주소록
+              {t("folder.contacts")}
             </ListGroup.Item>
           </ListGroup>
         </Col>

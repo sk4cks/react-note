@@ -3,7 +3,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API } from "@/api";
 import Onboarding from "../../components/auth/Onboarding";
-import { validateUserIdFormat } from "../../utils/userIdRule";
+import { validateUserIdFormat } from "../../utils/userRule";
+import i18n from "../../i18n";
+import { apiErrorMessage } from "../../utils/apiError";
 
 const OnboardingView = () => {
   const navigate = useNavigate();
@@ -29,13 +31,10 @@ const OnboardingView = () => {
     } catch (error) {
       console.error(error);
       const status = error.response?.status;
-      const message = error.response?.data?.message;
       if (status === 409) {
-        alert("이미 사용 중인 아이디입니다.");
-      } else if (message) {
-        alert(message);
+        alert(i18n.t("register.idTaken"));
       } else {
-        alert("아이디 등록에 실패했습니다.");
+        alert(apiErrorMessage(error, "onboarding.failed"));
       }
 
     } finally {

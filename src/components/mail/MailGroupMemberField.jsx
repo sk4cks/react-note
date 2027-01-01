@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { parseMailAddresses } from "../../utils/mailAttachment";
 import { koreanMatches } from "../../utils/koreanMatch";
 import { avatarColor, avatarLabel, isImeComposing } from "../../utils/mailField";
@@ -64,6 +65,7 @@ const MailGroupMemberField = ({
   readOnly = false, // 공유받은 읽기 전용
   onChange, // 멤버 칩 수정
 }) => {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState(""); // 아직 칩이 안 된 입력
   const [open, setOpen] = useState(false); // 제안 목록
   const [activeIndex, setActiveIndex] = useState(-1); // 키보드로 고른 제안
@@ -222,8 +224,8 @@ const MailGroupMemberField = ({
 
       {/* 멤버 수 */}
       <div className="d-flex justify-content-between align-items-center mb-1">
-        <div className="fw-semibold small mb-0">멤버</div>
-        <div className="small text-muted">{members.length}명</div>
+        <div className="fw-semibold small mb-0">{t("contacts.members")}</div>
+        <div className="small text-muted">{t("contacts.memberCount", { count: members.length })}</div>
       </div>
 
       {/* 칩과 입력 */}
@@ -254,7 +256,7 @@ const MailGroupMemberField = ({
                 <button
                   type="button"
                   className="mail-recipient-chip-remove"
-                  aria-label = {`${contactLabel(contact)} 제거`}
+                  aria-label = {t("recipient.remove", { email: contactLabel(contact) })}
                   onClick = {(e) => {
                     e.stopPropagation();
                     removeAt(index);
@@ -271,7 +273,7 @@ const MailGroupMemberField = ({
               type="text"
               className="mail-recipient-input"
               value = {draft}
-              placeholder = {members.length === 0 ? "이름 또는 이메일" : "추가"}
+              placeholder = {members.length === 0 ? t("contacts.memberPlaceholder") : t("contacts.memberAdd")}
               onChange = {(e) => {
                 const value = e.target.value;
                 setDraft(value);
@@ -320,10 +322,10 @@ const MailGroupMemberField = ({
                 >
                   <span className="mail-recipient-suggest-type">
                     {item.kind === "new"
-                      ? "추가"
+                      ? t("contacts.memberAdd")
                       : item.contact.fromAccount
-                        ? "계정"
-                        : "연락처"}
+                        ? t("contacts.account")
+                        : t("contacts.tabContacts")}
                   </span>
                   <span className="mail-recipient-suggest-label">
                     {item.kind === "new"
@@ -340,7 +342,7 @@ const MailGroupMemberField = ({
       </div>
       {!readOnly && (
         <div className="small text-muted mt-1">
-          주소록에서 고르거나 이메일을 입력하세요. 아래 멤버 저장을 눌러야 그룹에 반영됩니다.
+          {t("contacts.memberHint")}
         </div>
       )}
     </div>

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, ButtonGroup, Card, Form, Spinner } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
 import ReactQuill from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
+import i18n from "../../i18n";
 import {
   MAIL_MAX_ATTACHMENTS,
   MAIL_MAX_BYTES,
@@ -94,7 +96,7 @@ const MailCompose = ({
   onSchedule, // 고른 시각으로 보내기 예약
   onCancel, // 목록으로
   onDelete = null, // 임시보관함 초안 삭제. 새 메일에는 없음
-  title = "새 메일", // 새 메일·답장·전체 답장·전달·초안
+  title, // 새 메일·답장·전체 답장·전달·초안
   sending = false, // 발송 요청 중
   scheduling = false, // 예약 요청 중
   deleting = false, // 초안 삭제 요청 중
@@ -113,6 +115,7 @@ const MailCompose = ({
   onApplySubject, // 말풍선을 제목으로
   onApplyBody, // 말풍선을 본문 뒤에
 }) => {
+  const { t } = useTranslation();
   const quillRef = useRef(null); // ReactQuill
   const [ghostPos, setGhostPos] = useState(null); // 본문 회색 추천 좌표
   const [subjectAtEnd, setSubjectAtEnd] = useState(true); // 제목 커서가 끝일 때만 회색 추천
@@ -172,7 +175,7 @@ const MailCompose = ({
   /** 본문과 첨부 합이 10MB를 넘으면 막는 용량 확인. */
   const ensureWithinLimit = useCallback((nextHtml, nextAttachments) => {
     if (mailPayloadBytes(nextHtml, nextAttachments) > MAIL_MAX_BYTES) {
-      alert("이미지와 첨부파일을 합쳐 10MB를 넘을 수 없습니다.");
+      alert(i18n.t("compose.attachLimit"));
       return false;
     }
 
@@ -285,7 +288,7 @@ const MailCompose = ({
     }
 
     if (attachmentsRef.current.length + files.length > MAIL_MAX_ATTACHMENTS) {
-      alert(`첨부파일은 최대 ${MAIL_MAX_ATTACHMENTS}개까지 가능합니다.`);
+      alert(i18n.t("compose.attachCount", { count: MAIL_MAX_ATTACHMENTS }));
       return;
     }
 
@@ -536,7 +539,7 @@ const MailCompose = ({
   if (loading) {
     return (
       <div className="text-center py-5">
-        <Spinner animation="border" size="sm" /> 불러오는 중...
+        <Spinner animation="border" size="sm" /> {t("common.loading")}
       </div>
     );
   }
@@ -547,17 +550,17 @@ const MailCompose = ({
       {/* 발송·불러오기 오류 */}
       {error === "google" && (
         <Alert variant="warning" className="mb-3">
-          Gmail 발송 권한이 없습니다. Google 계정으로 다시 로그인해 주세요.
+          {t("compose.google")}
         </Alert>
       )}
       {error && error !== "google" && (
         <Alert variant="danger" className="mb-3">
           {error === "generic"
-            ? "메일을 보내지 못했습니다."
+            ? t("compose.sendFailed")
             : error === "load"
-              ? "초안을 불러오지 못했습니다."
+              ? t("compose.loadFailed")
               : error === "delete"
-                ? "초안을 삭제하지 못했습니다."
+                ? t("compose.deleteFailed")
                 : error}
         </Alert>
       )}
@@ -574,7 +577,7 @@ const MailCompose = ({
 
         {/* 제목·초안 삭제 */}
         <Card.Header className="d-flex justify-content-between align-items-center">
-          <span>{title}</span>
+          <span>{title || t("compose.new")}</span>
           {onDelete && (
             <Button
               type="button"
@@ -583,7 +586,7 @@ const MailCompose = ({
               disabled = {busy}
               onClick = {onDelete}
             >
-              삭제
+              {t("common.delete")}
             </Button>
           )}
         </Card.Header>
@@ -593,11 +596,11 @@ const MailCompose = ({
           {/* 받는 사람·참조·숨은참조 */}
           <MailRecipientField
             id="mailTo" // input id
-            label="받는 사람" // 필드 이름
+            label = {t("compose.to")} // 필드 이름
             values = {form.to} // 칩으로 확정된 주소
             onChange = {(value) => onChange("to", value)} // 칩 목록 수정
             onSuggest = {onSuggest} // 주소록·최근 수신자 조회
-            placeholder="받는 사람" // 입력칸 안내
+            placeholder = {t("compose.to")} // 입력칸 안내
             required // 받는 사람만 필수
             trailing = { // 참조·숨은참조 버튼
               !showCc || !showBcc ? (
@@ -608,7 +611,7 @@ const MailCompose = ({
                       variant="link"
                       onClick = {() => setShowCc(true)}
                     >
-                      참조
+                      {t("compose.cc")}
                     </Button>
                   )}
                   {!showBcc && (
@@ -617,7 +620,7 @@ const MailCompose = ({
                       variant="link"
                       onClick = {() => setShowBcc(true)}
                     >
-                      숨은참조
+                      {t("compose.bcc")}
                     </Button>
                   )}
                 </>
@@ -627,27 +630,27 @@ const MailCompose = ({
           {showCc && (
             <MailRecipientField
               id="mailCc" // input id
-              label="참조" // 필드 이름
+              label = {t("compose.cc")} // 필드 이름
               values = {form.cc} // 칩으로 확정된 주소
               onChange = {(value) => onChange("cc", value)} // 칩 목록 수정
               onSuggest = {onSuggest} // 주소록·최근 수신자 조회
-              placeholder="참조" // 입력칸 안내
+              placeholder = {t("compose.cc")} // 입력칸 안내
             />
           )}
           {showBcc && (
             <MailRecipientField
               id="mailBcc" // input id
-              label="숨은참조" // 필드 이름
+              label = {t("compose.bcc")} // 필드 이름
               values = {form.bcc} // 칩으로 확정된 주소
               onChange = {(value) => onChange("bcc", value)} // 칩 목록 수정
               onSuggest = {onSuggest} // 주소록·최근 수신자 조회
-              placeholder="숨은참조" // 입력칸 안내
+              placeholder = {t("compose.bcc")} // 입력칸 안내
             />
           )}
 
           {/* 제목 */}
           <Form.Group className="mb-3" controlId="mailSubject">
-            <Form.Label>제목</Form.Label>
+            <Form.Label>{t("compose.subject")}</Form.Label>
             <div className="mail-subject-suggest">
               {suggestion?.field === "subject" && suggestion.text && subjectAtEnd && (
                 <div className="mail-subject-ghost" aria-hidden="true">
@@ -657,7 +660,7 @@ const MailCompose = ({
               )}
               <Form.Control
                 type="text"
-                placeholder="제목"
+                placeholder = {t("compose.subject")}
                 value = {form.subject}
                 onChange = {(e) => onChange("subject", e.target.value, subjectPrefix(e))}
                 onSelect = {(e) => onChange("subject", e.target.value, subjectPrefix(e))}
@@ -666,40 +669,40 @@ const MailCompose = ({
               />
             </div>
             {suggestion?.field === "subject" && suggestion.text && subjectAtEnd && (
-              <Form.Text muted>Tab으로 이어 쓰기</Form.Text>
+              <Form.Text muted>{t("compose.tabHint")}</Form.Text>
             )}
           </Form.Group>
 
           {/* 본문 */}
           <Form.Group className="mb-3" controlId="mailBody">
             <div className="d-flex justify-content-between align-items-center mb-1">
-              <Form.Label className="mb-0">내용</Form.Label>
+              <Form.Label className="mb-0">{t("compose.body")}</Form.Label>
               <ButtonGroup
                 size="sm"
                 className="mail-compose-modes"
-                aria-label="본문 편집 모드"
+                aria-label = {t("compose.editMode")}
               >
                 <Button
                   type="button"
                   variant="outline-secondary"
                   active = {!sourceMode}
                   aria-pressed = {!sourceMode}
-                  title="편집기"
+                  title = {t("compose.editor")}
                   onClick = {() => setSourceMode(false)}
                 >
                   <RichTextIcon />
-                  <span className="visually-hidden">편집기</span>
+                  <span className="visually-hidden">{t("compose.editor")}</span>
                 </Button>
                 <Button
                   type="button"
                   variant="outline-secondary"
                   active = {sourceMode}
                   aria-pressed = {sourceMode}
-                  title="HTML 소스"
+                  title = {t("compose.htmlSource")}
                   onClick = {openSourceView}
                 >
                   <SourceIcon />
-                  <span className="visually-hidden">HTML 소스</span>
+                  <span className="visually-hidden">{t("compose.htmlSource")}</span>
                 </Button>
               </ButtonGroup>
             </div>
@@ -728,7 +731,7 @@ const MailCompose = ({
                   onChange("body", html, prefix);
                 }}
                 modules = {modules}
-                placeholder="메일 내용"
+                placeholder = {t("compose.bodyPlaceholder")}
               />
               {ghostPos && suggestion?.field === "body" && suggestion.text && (
                 <button
@@ -752,12 +755,11 @@ const MailCompose = ({
                   value = {htmlDraft}
                   onChange = {(e) => handleHtmlDraftChange(e.target.value)}
                   spellCheck = {false}
-                  placeholder="<p>메일 내용</p>"
+                  placeholder = {t("compose.htmlPlaceholder")}
                 />
                 {inlineImagesRef.current.length > 0 && (
                   <Form.Text muted>
-                    본문 이미지는 <code>#img1#</code> 같은 자리표시자로 줄여
-                    보여줍니다. 이 부분을 고치면 해당 이미지는 사라집니다.
+                    {t("compose.imageHint")}
                   </Form.Text>
                 )}
               </>
@@ -779,10 +781,10 @@ const MailCompose = ({
               size="sm"
               onClick = {() => fileInputRef.current?.click()}
             >
-              파일 첨부
+              {t("compose.attach")}
             </Button>
             <span className="small text-muted ms-2">
-              {fileDrag ? "여기에 놓으면 첨부됩니다" : "또는 이 창으로 끌어다 놓기"}
+              {fileDrag ? t("compose.drop") : t("compose.dropHint")}
             </span>
             {attachments.length > 0 && (
               <ul className="mail-attachment-list mt-2 mb-0">
@@ -799,7 +801,7 @@ const MailCompose = ({
                       className="p-0"
                       onClick = {() => removeAttachment(item.id)}
                     >
-                      삭제
+                      {t("common.delete")}
                     </Button>
                   </li>
                 ))}
@@ -823,7 +825,7 @@ const MailCompose = ({
                 disabled = {busy || !scheduleAt}
                 onClick = {() => onSchedule(scheduleAt)}
               >
-                {scheduling ? "예약 중..." : "예약하기"}
+                {scheduling ? t("compose.scheduling") : t("compose.scheduleSubmit")}
               </Button>
               <Button
                 type="button"
@@ -831,7 +833,7 @@ const MailCompose = ({
                 disabled = {scheduling}
                 onClick = {() => setScheduleOpen(false)}
               >
-                닫기
+                {t("common.close")}
               </Button>
             </div>
           )}
@@ -839,7 +841,7 @@ const MailCompose = ({
           {/* 보내기·예약·취소·임시저장 상태 */}
           <div className="d-flex align-items-center gap-2">
             <Button type="submit" variant="primary" disabled = {busy}>
-              {sending ? "보내는 중..." : "보내기"}
+              {sending ? t("compose.sending") : t("compose.send")}
             </Button>
             {!scheduleOpen && (
               <Button
@@ -848,20 +850,20 @@ const MailCompose = ({
                 disabled = {busy}
                 onClick = {openSchedule}
               >
-                예약
+                {t("compose.schedule")}
               </Button>
             )}
             <Button type="button" variant="outline-secondary" disabled = {deleting || scheduling} onClick = {onCancel}>
-              취소
+              {t("common.cancel")}
             </Button>
             {saveStatus === "saving" && (
-              <span className="small text-muted">저장 중...</span>
+              <span className="small text-muted">{t("compose.saving")}</span>
             )}
             {saveStatus === "saved" && (
-              <span className="small text-muted">임시저장됨</span>
+              <span className="small text-muted">{t("compose.saved")}</span>
             )}
             {saveStatus === "error" && (
-              <span className="small text-danger">저장되지 않음</span>
+              <span className="small text-danger">{t("compose.saveFailed")}</span>
             )}
           </div>
         </Form>

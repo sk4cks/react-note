@@ -3,7 +3,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API } from "@/api";
 import { startSnsLogin } from "@/oauth/snsLogin.js";
+import i18n from "../../i18n";
 import Login from "../../components/auth/Login";
+import { apiErrorMessage } from "../../utils/apiError";
 
 const LoginView = () => {
   const navigate = useNavigate();
@@ -13,7 +15,7 @@ const LoginView = () => {
   /** 아이디·비밀번호 로그인. */
   const handleLogin = async () => {
     if (!userInfo.userId || !userInfo.password) {
-      alert("아이디와 비밀번호를 입력해 주세요.");
+      alert(i18n.t("login.needCredentials"));
       return;
     }
 
@@ -30,7 +32,7 @@ const LoginView = () => {
 
     } catch (error) {
       console.error(error);
-      alert("로그인에 실패했습니다. 아이디와 비밀번호를 확인해 주세요.");
+      alert(apiErrorMessage(error, "login.failed"));
 
     } finally {
       setIsSubmitting(false);
@@ -44,7 +46,7 @@ const LoginView = () => {
 
     } catch (error) {
       console.error(error);
-      alert("SNS 로그인은 Auth Server 연동 후 사용할 수 있습니다.");
+      alert(i18n.t("login.snsUnavailable"));
     }
   };
 

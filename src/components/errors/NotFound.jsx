@@ -1,18 +1,25 @@
 /** 없는 주소(404). */
 import { Container, Button } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
+import LanguageSwitch from "../LanguageSwitch";
 
 const NotFound = ({
   onHome, // 홈으로
 }) => {
+  const { t } = useTranslation();
+
   return (
     <Container style = {{ textAlign: "center", marginTop: "100px" }}>
 
-      {/* 없는 주소 */}
+      {/* 언어와 없는 주소 */}
+      <div className="d-flex justify-content-end mb-3">
+        <LanguageSwitch />
+      </div>
       <h1>404</h1>
-      <h3>Page Not Found</h3>
-      <p>요청하신 페이지를 찾을 수 없습니다.</p>
+      <h3>{t("notFound.title")}</h3>
+      <p>{t("notFound.body")}</p>
       <Button onClick = {onHome} variant="primary">
-        Home으로 이동
+        {t("notFound.home")}
       </Button>
     </Container>
   );

@@ -1,20 +1,21 @@
 /** 주소록(연락처·그룹·공유) 화면. */
 import { Alert, Button, Form, ListGroup, Nav, Spinner, Tab, Tabs } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
 import MailGroupMemberField, { contactKey } from "./MailGroupMemberField";
 
 /** 왼쪽 목록에 쓸 소유/공유 한 줄. */
-const groupCaption = (group) => {
+const groupCaption = (group, t) => {
   if (group.owned) {
-    return "내 그룹";
+    return t("contacts.myGroup");
   }
 
   const from = group.sharedByUserId || group.ownerUserId;
-  const prefix = from ? `${from}가 공유` : "공유받음";
+  const prefix = from ? t("contacts.sharedBy", { name: from }) : t("contacts.shared");
   if (group.permission === "WRITE") {
-    return `${prefix} · 수정 가능`;
+    return `${prefix} · ${t("contacts.canEdit")}`;
   }
 
-  return `${prefix} · 읽기`;
+  return `${prefix} · ${t("contacts.readOnly")}`;
 };
 
 const MailContacts = ({
@@ -59,10 +60,12 @@ const MailContacts = ({
   onRenameGroup, // 그룹 이름 저장
   onDeleteGroup, // 그룹 삭제
 }) => {
+  const { t } = useTranslation();
+
   if (loading) {
     return (
       <div className="text-center py-5">
-        <Spinner animation="border" size="sm" /> 주소록 불러오는 중...
+        <Spinner animation="border" size="sm" /> {t("contacts.loading")}
       </div>
     );
   }
@@ -71,7 +74,7 @@ const MailContacts = ({
     <div>
 
       {/* 제목과 오류 */}
-      <h5 className="mb-3">주소록</h5>
+      <h5 className="mb-3">{t("contacts.title")}</h5>
       {error && (
         <Alert variant="danger" className="mb-3" onClose = {onCloseError} dismissible>
           {error}
@@ -80,11 +83,11 @@ const MailContacts = ({
       <Tabs activeKey = {tab} onSelect = {(key) => onTab(key || "contacts")} className="mb-3">
 
         {/* 연락처 탭 */}
-        <Tab eventKey="contacts" title="연락처">
+        <Tab eventKey="contacts" title = {t("contacts.tabContacts")}>
           <Form onSubmit = {onCreateContact} className="row g-2 mb-3">
             <div className="col-md-4">
               <Form.Control
-                placeholder="이름"
+                placeholder = {t("contacts.name")}
                 value = {contactForm.displayName}
                 onChange = {(e) => onContactFormChange("displayName", e.target.value)}
               />
@@ -92,7 +95,7 @@ const MailContacts = ({
             <div className="col-md-5">
               <Form.Control
                 type="email"
-                placeholder="다른 도메인 이메일"
+                placeholder = {t("contacts.externalEmail")}
                 value = {contactForm.email}
                 onChange = {(e) => onContactFormChange("email", e.target.value)}
                 required
@@ -100,12 +103,12 @@ const MailContacts = ({
             </div>
             <div className="col-md-3">
               <Button type="submit" className="w-100">
-                추가
+                {t("contacts.add")}
               </Button>
             </div>
           </Form>
           <p className="small text-muted mb-2">
-            가입된 계정은 자동으로 표시됩니다. 다른 도메인 메일은 위에서 추가하세요.
+            {t("contacts.accountHint")}
           </p>
           <ListGroup>
             {contacts.map((contact) => (
@@ -117,7 +120,7 @@ const MailContacts = ({
                   <div className="fw-semibold">
                     {contact.displayName || contact.email}
                     {contact.fromAccount ? (
-                      <span className="badge text-bg-secondary ms-2">계정</span>
+                      <span className="badge text-bg-secondary ms-2">{t("contacts.account")}</span>
                     ) : null}
                   </div>
                   {contact.displayName ? (
@@ -130,27 +133,27 @@ const MailContacts = ({
                     variant="outline-danger"
                     onClick = {() => onDeleteContact(contact.id)}
                   >
-                    삭제
+                    {t("common.delete")}
                   </Button>
                 )}
               </ListGroup.Item>
             ))}
             {contacts.length === 0 && (
-              <ListGroup.Item className="text-muted">연락처가 없습니다.</ListGroup.Item>
+              <ListGroup.Item className="text-muted">{t("contacts.empty")}</ListGroup.Item>
             )}
           </ListGroup>
         </Tab>
 
         {/* 그룹·공유 탭 */}
-        <Tab eventKey="groups" title="그룹·공유">
+        <Tab eventKey="groups" title = {t("contacts.tabGroups")}>
           <Form onSubmit = {onCreateGroup} className="d-flex gap-2 mb-3">
             <Form.Control
-              placeholder="새 그룹 이름"
+              placeholder = {t("contacts.groupName")}
               value = {groupName}
               onChange = {(e) => onGroupNameChange(e.target.value)}
               required
             />
-            <Button type="submit">그룹 만들기</Button>
+            <Button type="submit">{t("contacts.createGroup")}</Button>
           </Form>
           <div className="row g-3">
 
@@ -165,11 +168,11 @@ const MailContacts = ({
                     onClick = {() => onSelectGroup(group.id)}
                   >
                     <div className="fw-semibold">{group.name}</div>
-                    <div className="small">{groupCaption(group)}</div>
+                    <div className="small">{groupCaption(group, t)}</div>
                   </ListGroup.Item>
                 ))}
                 {groups.length === 0 && (
-                  <ListGroup.Item className="text-muted">그룹이 없습니다.</ListGroup.Item>
+                  <ListGroup.Item className="text-muted">{t("contacts.noGroups")}</ListGroup.Item>
                 )}
               </ListGroup>
             </div>
@@ -177,7 +180,7 @@ const MailContacts = ({
             {/* 고른 그룹 */}
             <div className="col-md-8">
               {!selectedGroup ? (
-                <p className="text-muted">그룹을 선택하세요.</p>
+                <p className="text-muted">{t("contacts.pickGroup")}</p>
               ) : (
                 <>
                   <div className="mb-3 border-bottom">
@@ -188,13 +191,13 @@ const MailContacts = ({
                       className="border-bottom-0 mb-0"
                     >
                       <Nav.Item>
-                        <Nav.Link eventKey="members">멤버</Nav.Link>
+                        <Nav.Link eventKey="members">{t("contacts.members")}</Nav.Link>
                       </Nav.Item>
                       <Nav.Item>
-                        <Nav.Link eventKey="share">공유</Nav.Link>
+                        <Nav.Link eventKey="share">{t("contacts.shareTab")}</Nav.Link>
                       </Nav.Item>
                       <Nav.Item>
-                        <Nav.Link eventKey="info">정보</Nav.Link>
+                        <Nav.Link eventKey="info">{t("contacts.info")}</Nav.Link>
                       </Nav.Item>
                     </Nav>
                   </div>
@@ -213,7 +216,7 @@ const MailContacts = ({
                           disabled = {!membersDirty || savingMembers}
                           onClick = {onSaveMembers}
                         >
-                          {savingMembers ? "저장 중..." : "멤버 저장"}
+                          {savingMembers ? t("contacts.savingMembers") : t("contacts.saveMembers")}
                         </Button>
                       )}
                     </>
@@ -226,7 +229,7 @@ const MailContacts = ({
                         <Form onSubmit = {onShare} className="row g-2 mb-3">
                           <div className="col-md-5">
                             <Form.Control
-                              placeholder="상대 USER_ID"
+                              placeholder = {t("contacts.shareUserId")}
                               value = {shareUserId}
                               onChange = {(e) => onShareUserIdChange(e.target.value)}
                               required
@@ -237,13 +240,13 @@ const MailContacts = ({
                               value = {sharePermission}
                               onChange = {(e) => onSharePermissionChange(e.target.value)}
                             >
-                              <option value="READ">읽기</option>
-                              <option value="WRITE">수정</option>
+                              <option value="READ">{t("contacts.read")}</option>
+                              <option value="WRITE">{t("contacts.write")}</option>
                             </Form.Select>
                           </div>
                           <div className="col-md-4">
                             <Button type="submit" className="w-100">
-                              공유
+                              {t("contacts.share")}
                             </Button>
                           </div>
                         </Form>
@@ -251,7 +254,7 @@ const MailContacts = ({
                       <ListGroup>
                         {selectedGroup.ownerUserId && (
                           <ListGroup.Item>
-                            {selectedGroup.ownerUserId} · 등록자
+                            {selectedGroup.ownerUserId} · {t("contacts.owner")}
                           </ListGroup.Item>
                         )}
                         {shares.map((share) => (
@@ -270,8 +273,8 @@ const MailContacts = ({
                                     onChangeSharePermission(share, e.target.value)
                                   }
                                 >
-                                  <option value="READ">읽기</option>
-                                  <option value="WRITE">수정</option>
+                                  <option value="READ">{t("contacts.read")}</option>
+                                  <option value="WRITE">{t("contacts.write")}</option>
                                 </Form.Select>
                               ) : (
                                 <span className="text-muted">
@@ -285,14 +288,14 @@ const MailContacts = ({
                                 variant="outline-secondary"
                                 onClick = {() => onRevoke(share.id)}
                               >
-                                회수
+                                {t("contacts.revoke")}
                               </Button>
                             )}
                           </ListGroup.Item>
                         ))}
                         {!selectedGroup.ownerUserId && shares.length === 0 && (
                           <ListGroup.Item className="text-muted">
-                            공유 대상이 없습니다.
+                            {t("contacts.noShares")}
                           </ListGroup.Item>
                         )}
                       </ListGroup>
@@ -304,7 +307,7 @@ const MailContacts = ({
                     <>
                       {selectedGroup.owned ? (
                         <Form onSubmit = {onRenameGroup} className="mb-4">
-                          <Form.Label>그룹 이름</Form.Label>
+                          <Form.Label>{t("contacts.groupNameLabel")}</Form.Label>
                           <div className="d-flex gap-2">
                             <Form.Control
                               value = {renameDraft}
@@ -322,31 +325,31 @@ const MailContacts = ({
                                 renameDraft.trim() === selectedGroup.name
                               }
                             >
-                              {savingName ? "저장 중..." : "저장"}
+                              {savingName ? t("contacts.savingMembers") : t("common.save")}
                             </Button>
                           </div>
                         </Form>
                       ) : (
                         <div className="mb-4">
-                          <div className="text-muted small">그룹 이름</div>
+                          <div className="text-muted small">{t("contacts.groupNameLabel")}</div>
                           <div className="fw-semibold">{selectedGroup.name}</div>
                         </div>
                       )}
                       {selectedGroup.ownerUserId && (
                         <div className="mb-4">
-                          <div className="text-muted small">등록자</div>
+                          <div className="text-muted small">{t("contacts.owner")}</div>
                           <div>{selectedGroup.ownerUserId}</div>
                         </div>
                       )}
                       <div className="mb-4">
-                        <div className="text-muted small">권한</div>
-                        <div>{groupCaption(selectedGroup)}</div>
+                        <div className="text-muted small">{t("contacts.permission")}</div>
+                        <div>{groupCaption(selectedGroup, t)}</div>
                       </div>
                       {selectedGroup.owned && (
                         <>
                           <hr />
                           <Button variant="outline-danger" onClick = {onDeleteGroup}>
-                            그룹 삭제
+                            {t("contacts.deleteGroup")}
                           </Button>
                         </>
                       )}

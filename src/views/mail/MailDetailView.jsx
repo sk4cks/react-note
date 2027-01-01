@@ -8,6 +8,8 @@ import { downloadAsAttachments, parseMailAddressList } from "../../utils/mailAtt
 import { sanitizeMailHtml } from "../../utils/sanitizeMailHtml";
 import MailDetail from "../../components/mail/MailDetail";
 import NotFoundView from "../errors/NotFoundView";
+import i18n, { dateLocale } from "../../i18n";
+import { apiErrorMessage } from "../../utils/apiError";
 
 /** 주소 비교용 소문자. */
 const mailKey = (value) => (value ?? "").trim().toLowerCase();
@@ -50,24 +52,24 @@ const originalBodyHtml = (message) => {
 
 /** 답장·전체 답장 본문 아래에 붙일 원문. */
 const replyQuoteHtml = (message) => {
-  const when = message.date ? new Date(message.date).toLocaleString("ko-KR") : "";
+  const when = message.date ? new Date(message.date).toLocaleString(dateLocale()) : "";
   const who = `${message.from ?? ""} <${message.fromEmail ?? ""}>`;
 
-  return `<p><br></p><p>${escapeHtml(`${when} ${who} 작성:`)}</p><blockquote>${originalBodyHtml(message)}</blockquote>`;
+  return `<p><br></p><p>${escapeHtml(i18n.t("detail.replyHeader", { when, who }))}</p><blockquote>${originalBodyHtml(message)}</blockquote>`;
 };
 
 /** 전달 본문 위에 붙일 원문. */
 const quotedMailHtml = (message) => {
   const lines = [
-    "---------- 전달하는 메일 ----------",
-    `보낸 사람: ${message.from} <${message.fromEmail}>`,
-    `날짜: ${message.date ? new Date(message.date).toLocaleString("ko-KR") : ""}`,
-    `제목: ${message.subject ?? ""}`,
-    `받는 사람: ${message.to ?? ""}`,
+    i18n.t("detail.forwardBanner"),
+    `${i18n.t("detail.from")}: ${message.from} <${message.fromEmail}>`,
+    `${i18n.t("detail.date")}: ${message.date ? new Date(message.date).toLocaleString(dateLocale()) : ""}`,
+    `${i18n.t("compose.subject")}: ${message.subject ?? ""}`,
+    `${i18n.t("detail.to")}: ${message.to ?? ""}`,
   ];
 
   if (message.cc) {
-    lines.push(`참조: ${message.cc}`);
+    lines.push(`${i18n.t("detail.cc")}: ${message.cc}`);
   }
 
   const header = lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("");
@@ -246,11 +248,11 @@ const MailDetailView = () => {
 
     try {
       const response = await API.mailAPI.downloadRawMessage(id, activeFolder);
-      saveBlob(response.data, `${(message.subject ?? "").trim() || "메일"}.eml`);
+      saveBlob(response.data, `${(message.subject ?? "").trim() || i18n.t("detail.untitled")}.eml`);
 
     } catch (error) {
       console.error(error);
-      alert("메일 원본을 받지 못했습니다.");
+      alert(i18n.t("detail.rawFailed"));
     }
   };
 
@@ -260,12 +262,12 @@ const MailDetailView = () => {
       return;
     }
 
-    let confirmMessage = "삭제하시겠습니까?";
+    let confirmMessage = i18n.t("inbox.confirmDelete");
 
     if (activeFolder === "trash") {
-      confirmMessage = "휴지통에서 완전히 삭제할까요? 되돌릴 수 없습니다.";
+      confirmMessage = i18n.t("inbox.confirmTrash");
     } else if (activeFolder === "scheduled") {
-      confirmMessage = "예약을 취소하고 휴지통으로 옮길까요?";
+      confirmMessage = i18n.t("inbox.confirmScheduleDelete");
     }
 
     if (!window.confirm(confirmMessage)) {
@@ -281,10 +283,8 @@ const MailDetailView = () => {
       });
 
     } catch (err) {
-      const message = err.response?.data?.message;
-
-      if (activeFolder === "scheduled" && message) {
-        alert(message);
+      if (activeFolder === "scheduled") {
+        alert(apiErrorMessage(err, "detail.deleteFailed"));
       }
 
       setError("delete");
@@ -298,7 +298,7 @@ const MailDetailView = () => {
       return;
     }
 
-    if (!window.confirm("예약을 취소하고 임시보관함으로 옮길까요?")) {
+    if (!window.confirm(i18n.t("detail.cancelScheduleConfirm"))) {
       return;
     }
 
@@ -311,7 +311,7 @@ const MailDetailView = () => {
       });
 
     } catch (err) {
-      alert(err.response?.data?.message || "예약을 취소하지 못했습니다.");
+      alert(apiErrorMessage(err, "detail.cancelScheduleFailed"));
       setDeleting(false);
     }
   };
@@ -322,7 +322,7 @@ const MailDetailView = () => {
       return;
     }
 
-    if (!window.confirm("복원하시겠습니까?")) {
+    if (!window.confirm(i18n.t("inbox.confirmRestore"))) {
       return;
     }
 
@@ -396,7 +396,7 @@ const MailDetailView = () => {
         }
 
         if (!myMail) {
-          alert("계정 메일 주소를 불러오지 못했습니다.");
+          alert(i18n.t("detail.accountMailFailed"));
           return;
         }
 
@@ -450,7 +450,7 @@ const MailDetailView = () => {
           }
 
           console.error(error);
-          alert("전달할 메일을 준비하지 못했습니다.");
+          alert(i18n.t("detail.forwardFailed"));
           setForwarding(false);
         }
       }} // 전달

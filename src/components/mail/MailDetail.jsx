@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { Alert, Button, Card, Spinner } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "@/utils/mailAttachment";
+import { dateLocale } from "../../i18n";
+import { translateLocaleCode } from "../../utils/apiError";
 import MailHtmlBody from "./MailHtmlBody";
 import MailPlainBody from "./MailPlainBody";
 
@@ -48,6 +51,7 @@ const MailDetail = ({
   folder = "inbox", // 이 메일이 있던 편지함
   onDownloadAttachment, // 첨부 다운로드
 }) => {
+  const { t } = useTranslation();
   const [moreOpen, setMoreOpen] = useState(false); // 더보기 메뉴 열림
 
   /** 더보기 메뉴가 열린 동안 바깥 클릭으로 닫기. */
@@ -65,7 +69,7 @@ const MailDetail = ({
   if (loading) {
     return (
       <div className="text-center py-5">
-        <Spinner animation="border" size="sm" /> 메일 불러오는 중...
+        <Spinner animation="border" size="sm" /> {t("inbox.loading")}
       </div>
     );
   }
@@ -73,10 +77,10 @@ const MailDetail = ({
   if (error === "google") {
     return (
       <Alert variant="warning">
-        Gmail 연동이 필요합니다.
+        {t("detail.google")}
         <div className="mt-2">
           <button type="button" className="btn btn-sm btn-primary" onClick = {onGoogleLogin}>
-            Google로 로그인
+            {t("inbox.googleLogin")}
           </button>
         </div>
       </Alert>
@@ -84,7 +88,7 @@ const MailDetail = ({
   }
 
   if (error === "generic") {
-    return <Alert variant="danger">메일을 불러오지 못했습니다.</Alert>;
+    return <Alert variant="danger">{t("detail.loadFailed")}</Alert>;
   }
 
   if (!message) {
@@ -101,19 +105,19 @@ const MailDetail = ({
       {/* 삭제·복원 실패 */}
       {error === "delete" && (
         <Alert variant="danger" className="mb-2">
-          메일을 삭제하지 못했습니다.
+          {t("detail.deleteFailed")}
         </Alert>
       )}
       {error === "restore" && (
         <Alert variant="danger" className="mb-2">
-          메일을 되돌리지 못했습니다.
+          {t("detail.restoreFailed")}
         </Alert>
       )}
 
       {/* 예약편지함 > 발송 중·발송 실패 */}
-      {scheduled && message.preview && (
+      {scheduled && message.localeCode && (
         <Alert variant="warning" className="mb-2">
-          {message.preview}
+          {translateLocaleCode(message.localeCode, message.localeArgs)}
         </Alert>
       )}
 
@@ -122,7 +126,7 @@ const MailDetail = ({
         {/* 목록·예약 취소·복원·삭제·답장·전체 답장·전달·더보기 */}
         <Card.Header className="d-flex justify-content-between align-items-center flex-wrap gap-2">
           <Button variant="outline-secondary" size="sm" disabled = {busy} onClick = {onBack}>
-            ← 목록
+            {t("common.back")}
           </Button>
           <div className="d-flex gap-2">
             {scheduled && (
@@ -132,7 +136,7 @@ const MailDetail = ({
                 disabled = {busy}
                 onClick = {onCancelSchedule}
               >
-                예약 취소
+                {t("detail.cancelSchedule")}
               </Button>
             )}
             {folder === "trash" && (
@@ -142,7 +146,7 @@ const MailDetail = ({
                 disabled = {busy}
                 onClick = {onRestore}
               >
-                복원
+                {t("detail.restore")}
               </Button>
             )}
             <Button
@@ -151,12 +155,12 @@ const MailDetail = ({
               disabled = {busy}
               onClick = {onDelete}
             >
-              {folder === "trash" ? "완전히 삭제" : "삭제"}
+              {folder === "trash" ? t("inbox.deleteForever") : t("common.delete")}
             </Button>
             {folder !== "trash" && !scheduled && (
               <>
                 <Button variant="outline-primary" size="sm" disabled = {busy} onClick = {onReply}>
-                  답장
+                  {t("detail.reply")}
                 </Button>
                 <Button
                   variant="outline-primary"
@@ -164,7 +168,7 @@ const MailDetail = ({
                   disabled = {busy || !replyAllReady}
                   onClick = {onReplyAll}
                 >
-                  전체 답장
+                  {t("detail.replyAll")}
                 </Button>
                 <Button
                   variant="outline-primary"
@@ -172,7 +176,7 @@ const MailDetail = ({
                   disabled = {busy}
                   onClick = {onForward}
                 >
-                  전달
+                  {t("detail.forward")}
                 </Button>
               </>
             )}
@@ -181,7 +185,7 @@ const MailDetail = ({
                 <button
                   type="button"
                   className="btn btn-sm btn-link text-secondary p-1 d-inline-flex"
-                  aria-label="더보기"
+                  aria-label = {t("detail.more")}
                   disabled = {busy}
                   onClick = {(e) => {
                     e.stopPropagation();
@@ -205,7 +209,7 @@ const MailDetail = ({
                       }}
                     >
                       <DownloadIcon />
-                      메일 다운로드 (.eml)
+                      {t("detail.downloadEml")}
                     </button>
                   </div>
                 )}
@@ -221,25 +225,25 @@ const MailDetail = ({
           <div className="mail-meta text-muted small mb-3">
             {!scheduled && (
               <div>
-                <strong>보낸 사람:</strong> {message.from} &lt;{message.fromEmail}&gt;
+                <strong>{t("detail.from")}:</strong> {message.from} &lt;{message.fromEmail}&gt;
               </div>
             )}
             <div>
-              <strong>받는 사람:</strong> {message.to}
+              <strong>{t("detail.to")}:</strong> {message.to}
             </div>
             {message.cc ? (
               <div>
-                <strong>참조:</strong> {message.cc}
+                <strong>{t("detail.cc")}:</strong> {message.cc}
               </div>
             ) : null}
             {(message.folder === "sent" || scheduled) && message.bcc ? (
               <div>
-                <strong>숨은 참조:</strong> {message.bcc}
+                <strong>{t("detail.bcc")}:</strong> {message.bcc}
               </div>
             ) : null}
             <div>
-              <strong>{scheduled ? "예약 시각" : "날짜"}:</strong>{" "}
-              {new Date(message.date).toLocaleString("ko-KR")}
+              <strong>{scheduled ? t("detail.scheduleAt") : t("detail.date")}:</strong>{" "}
+              {new Date(message.date).toLocaleString(dateLocale())}
             </div>
           </div>
           <hr />
@@ -263,7 +267,7 @@ const MailDetail = ({
               <hr />
               <div className="mail-attachment-section">
                 <div className="fw-semibold small mb-2">
-                  첨부파일 {attachments.length}개
+                  {t("detail.attachments", { count: attachments.length })}
                 </div>
                 <ul className="mail-attachment-list mb-0">
                   {attachments.map((attachment) => (
@@ -282,7 +286,7 @@ const MailDetail = ({
                         disabled = {busy}
                         onClick = {() => onDownloadAttachment(attachment)}
                       >
-                        다운로드
+                        {t("detail.download")}
                       </Button>
                     </li>
                   ))}

@@ -1,6 +1,7 @@
 /** 계정 서명 편집기. 로그인 > 프로필 > 계정정보 > 서명. */
 import ReactQuill from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
+import { useTranslation } from "react-i18next";
 
 const TOOLBAR = [
   ["bold", "italic", "underline", "strike"],
@@ -16,6 +17,8 @@ const SignatureEditor = ({
   onChange, // 서명 수정
   disabled, // 저장 중 잠금
 }) => {
+  const { t } = useTranslation();
+
   return (
     <div className="account-signature-editor">
       <ReactQuill
@@ -23,7 +26,7 @@ const SignatureEditor = ({
         value = {value}
         onChange = {onChange}
         readOnly = {disabled}
-        placeholder="메일 아래에 넣을 서명"
+        placeholder = {t("signature.placeholder")}
         modules = {{ toolbar: TOOLBAR }}
       />
     </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Button, Form, Spinner } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
 import { isImeComposing } from "@/utils/mailField";
 
 /** 작성 카드 옆 채팅. */
@@ -12,6 +13,7 @@ const MailComposeChat = ({
   onApplySubject, // 말풍선을 제목으로
   onApplyBody, // 말풍선을 본문 뒤에
 }) => {
+  const { t } = useTranslation();
   const ignoreImeUntilRef = useRef(0); // 전송 직후 IME가 되돌리는 글자 무시 시각
   const logRef = useRef(null); // 대화 스크롤 영역
 
@@ -52,13 +54,13 @@ const MailComposeChat = ({
       <div className="mail-compose-chat-inner">
 
       {/* 제목 */}
-      <div className="mail-compose-chat-title">작성 도우미</div>
+      <div className="mail-compose-chat-title">{t("chat.title")}</div>
 
       {/* 대화 */}
       <div className="mail-compose-chat-log" ref = {logRef}>
         {messages.length === 0 && (
           <p className="mail-compose-chat-empty">
-            문장을 부탁하거나, 지금 메일을 어떻게 고칠지 적어 주세요.
+            {t("chat.hint")}
           </p>
         )}
         {messages.map((message, index) => (
@@ -77,7 +79,7 @@ const MailComposeChat = ({
                     className="p-0"
                     onClick = {() => onApplySubject(message.subject)}
                   >
-                    제목에 넣기
+                    {t("chat.applySubject")}
                   </Button>
                 )}
                 {message.body && (
@@ -88,7 +90,7 @@ const MailComposeChat = ({
                     className="p-0"
                     onClick = {() => onApplyBody(message.body, Boolean(message.subject))}
                   >
-                    본문에 넣기
+                    {t("chat.applyBody")}
                   </Button>
                 )}
               </div>
@@ -97,7 +99,7 @@ const MailComposeChat = ({
         ))}
         {sending && (
           <div className="small text-muted">
-            <Spinner animation="border" size="sm" /> 생각 중...
+            <Spinner animation="border" size="sm" /> {t("chat.thinking")}
           </div>
         )}
       </div>
@@ -115,14 +117,14 @@ const MailComposeChat = ({
           rows = {3}
           className="mail-compose-chat-input"
           value = {input}
-          placeholder="무엇을 쓸까요?"
+          placeholder = {t("chat.placeholder")}
           onChange = {handleChange}
           onKeyDown = {handleKeyDown}
         />
         <button
           type="submit"
           className="mail-compose-chat-send"
-          aria-label="보내기"
+          aria-label = {t("chat.send")}
           disabled = {sending || !input.trim()}
         >
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">

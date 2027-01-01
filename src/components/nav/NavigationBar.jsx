@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Container, Nav, Navbar, Button } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
+import LanguageSwitch from "../LanguageSwitch";
 
 /** 상단 Note Mail / Mail / 프로필 메뉴. */
 const NavigationBar = ({
@@ -9,6 +11,7 @@ const NavigationBar = ({
   userId, // 사진이 없을 때 보일 첫 글자
   profileImage, // 프로필 사진 data URL
 }) => {
+  const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const initial = (userId || "?").slice(0, 1).toUpperCase();
 
@@ -34,9 +37,14 @@ const NavigationBar = ({
         {/* 메뉴 */}
         <Nav className="me-auto">
           {isLoggedIn && (
-            <Nav.Link onClick = {() => navigate("/mail")}>Mail</Nav.Link>
+            <Nav.Link onClick = {() => navigate("/mail")}>{t("nav.mail")}</Nav.Link>
           )}
         </Nav>
+
+        {/* 언어 */}
+        <div className="me-3">
+          <LanguageSwitch />
+        </div>
 
         {/* 로그인 또는 프로필 */}
         {isLoggedIn ? (
@@ -44,7 +52,7 @@ const NavigationBar = ({
             <button
               type="button"
               className="btn p-0 border-0 rounded-circle"
-              aria-label="계정 메뉴"
+              aria-label = {t("nav.accountMenu")}
               onClick = {(e) => {
                 e.stopPropagation();
                 setMenuOpen((open) => !open);
@@ -80,7 +88,7 @@ const NavigationBar = ({
                     navigate("/account");
                   }}
                 >
-                  계정정보
+                  {t("nav.account")}
                 </button>
                 <button
                   type="button"
@@ -91,14 +99,14 @@ const NavigationBar = ({
                     handleAuth();
                   }}
                 >
-                  로그아웃
+                  {t("nav.logout")}
                 </button>
               </div>
             )}
           </div>
         ) : (
           <Button variant="outline-primary" onClick = {handleAuth}>
-            Login
+            {t("nav.login")}
           </Button>
         )}
       </Container>

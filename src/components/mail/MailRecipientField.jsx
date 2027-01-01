@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Form } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
 import { parseMailAddresses } from "../../utils/mailAttachment";
 import { avatarColor, avatarLabel, isImeComposing } from "../../utils/mailField";
+import i18n from "../../i18n";
 
 /** 자동완성 한 줄에 쓸 이름. */
 const suggestionLabel = (item) => {
   if (item.type === "group") {
-    return item.displayName || "그룹";
+    return item.displayName || i18n.t("recipient.group");
   }
 
   if (item.displayName) {
@@ -22,11 +24,12 @@ const MailRecipientField = ({
   label, // 받는 사람·참조·숨은참조
   values = [], // 칩으로 확정된 주소
   onChange, // 칩 목록 수정
-  placeholder = "이메일 주소", // 입력칸 안내
+  placeholder, // 입력칸 안내
   required = false, // 받는 사람만 필수
   trailing = null, // 참조·숨은참조 버튼
   onSuggest, // 주소록·최근 수신자 조회
 }) => {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState(""); // 아직 칩이 안 된 입력
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false); // 제안 목록
@@ -223,7 +226,7 @@ const MailRecipientField = ({
               <button
                 type="button"
                 className="mail-recipient-chip-remove"
-                aria-label = {`${email} 제거`}
+                aria-label = {t("recipient.remove", { email })}
                 onClick = {(e) => {
                   e.stopPropagation();
                   removeAt(index);
@@ -239,7 +242,7 @@ const MailRecipientField = ({
             type="text"
             className="mail-recipient-input"
             value = {draft}
-            placeholder = {values.length === 0 ? placeholder : ""}
+            placeholder = {values.length === 0 ? (placeholder || t("recipient.placeholder")) : ""}
             onChange = {(e) => {
               const value = e.target.value;
               setDraft(value);
@@ -285,10 +288,10 @@ const MailRecipientField = ({
                 >
                   <span className="mail-recipient-suggest-type">
                     {item.type === "group"
-                      ? "그룹"
+                      ? t("recipient.group")
                       : item.type === "history"
-                        ? "최근"
-                        : "주소록"}
+                        ? t("recipient.recent")
+                        : t("recipient.contacts")}
                   </span>
                   <span className="mail-recipient-suggest-label">
                     {suggestionLabel(item)}

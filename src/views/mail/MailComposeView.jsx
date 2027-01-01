@@ -1,5 +1,6 @@
 /** 메일 쓰기. 왼쪽 메일 쓰기 / 메일 상세 > 답장·전체 답장·전달 / 임시보관함 > 초안. */
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { API } from "@/api";
 import MailCompose from "../../components/mail/MailCompose";
@@ -11,6 +12,8 @@ import {
 } from "../../utils/mailAttachment";
 import { sanitizeMailHtml } from "../../utils/sanitizeMailHtml";
 import { signatureMailHtml } from "../../utils/mailSignature";
+import i18n, { dateLocale } from "../../i18n";
+import { apiErrorMessage, translateLocaleCode } from "../../utils/apiError";
 
 const AUTOSAVE_MS = 2000;
 const SUGGEST_MS = 450;
@@ -222,6 +225,7 @@ const loadSourceAttachments = async (sourceId, sourceFolder) => {
 };
 
 const MailComposeView = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -243,14 +247,14 @@ const MailComposeView = () => {
   const returnFolder =
     reply.returnFolder || (composeKind ? returnFolderFromSession() : "");
   const composeTitle = fromDraft
-    ? "초안"
+    ? t("compose.draft")
     : composeKind === "reply"
-      ? "답장"
+      ? t("compose.reply")
       : composeKind === "replyAll"
-        ? "전체 답장"
+        ? t("compose.replyAll")
         : composeKind === "forward"
-          ? "전달"
-          : "새 메일";
+          ? t("compose.forward")
+          : t("compose.new");
   const [form, setForm] = useState(() => replyForm(reply));
   const [attachments, setAttachments] = useState(reply.attachments ?? []);
   const [sending, setSending] = useState(false);
@@ -464,7 +468,9 @@ const MailComposeView = () => {
         return;
       }
 
-      const message = (response.data?.message ?? "").trim() || "답이 비어 있습니다.";
+      const rawMessage = (response.data?.message ?? "").trim();
+      const localeMessage = translateLocaleCode(response.data?.localeCode);
+      const message = localeMessage || rawMessage || i18n.t("compose.aiEmpty");
       const subject = (response.data?.subject ?? "").trim();
       const body = (response.data?.body ?? "").trim();
 
@@ -475,7 +481,7 @@ const MailComposeView = () => {
         return;
       }
 
-      const message = err.response?.data?.message || "AI 응답을 받지 못했습니다.";
+      const message = apiErrorMessage(err, "compose.aiFailed");
 
       setChatMessages((prev) => [...prev, { role: "assistant", content: message }]);
 
@@ -918,7 +924,7 @@ const MailComposeView = () => {
       return;
     }
 
-    if (!window.confirm("삭제하시겠습니까?")) {
+    if (!window.confirm(i18n.t("compose.deleteConfirm"))) {
       return;
     }
 
@@ -973,17 +979,17 @@ const MailComposeView = () => {
   /** 받는 사람, 제목, 본문·첨부 검사. */
   const validateSendForm = () => {
     if ((form.to ?? []).length === 0) {
-      alert("받는 사람을 입력해 주세요.");
+      alert(i18n.t("compose.needTo"));
       return false;
     }
 
     if (!(form.subject ?? "").trim()) {
-      alert("제목을 입력해 주세요.");
+      alert(i18n.t("compose.needSubject"));
       return false;
     }
 
     if (isEmptyMailHtml(form.body) && attachments.length === 0) {
-      alert("본문이나 첨부파일을 넣어 주세요.");
+      alert(i18n.t("compose.needBody"));
       return false;
     }
 
@@ -1006,7 +1012,7 @@ const MailComposeView = () => {
     }
 
     if (message) {
-      return message;
+      return apiErrorMessage(err, "compose.sendFailed");
     }
 
     return "generic";
@@ -1020,7 +1026,7 @@ const MailComposeView = () => {
       return;
     }
 
-    if (!window.confirm("보내시겠습니까?")) {
+    if (!window.confirm(i18n.t("compose.sendConfirm"))) {
       return;
     }
 
@@ -1082,16 +1088,16 @@ const MailComposeView = () => {
     yearAhead.setFullYear(yearAhead.getFullYear() + 1);
 
     if (Number.isNaN(sendAt.getTime()) || sendAt.getTime() <= Date.now()) {
-      alert("예약 시각은 지금 이후로 골라 주세요.");
+      alert(i18n.t("compose.schedulePast"));
       return;
     }
 
     if (sendAt.getTime() > yearAhead.getTime()) {
-      alert("예약 시각은 1년 안으로 골라 주세요.");
+      alert(i18n.t("compose.scheduleYear"));
       return;
     }
 
-    if (!window.confirm(`${sendAt.toLocaleString("ko-KR")}에 보내도록 예약할까요?`)) {
+    if (!window.confirm(i18n.t("compose.scheduleConfirm", { when: sendAt.toLocaleString(dateLocale()) }))) {
       return;
     }
 

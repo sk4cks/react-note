@@ -1,12 +1,6 @@
 /** 계정 프로필 사진, 아이디, 메일, 탈퇴. */
 import { Button, Form } from "react-bootstrap";
-
-const PROVIDER_LABEL = {
-  LOCAL: "로컬",
-  GOOGLE: "Google",
-  KAKAO: "Kakao",
-  NAVER: "Naver",
-};
+import { useTranslation } from "react-i18next";
 
 /** 프로필 사진, 아이디, 메일, 탈퇴. */
 const Account = ({
@@ -19,12 +13,20 @@ const Account = ({
   isWithdrawing, // 탈퇴 요청 중
   handleWithdraw, // 계정과 메일함 탈퇴
 }) => {
+  const { t } = useTranslation();
+  const providerLabel = {
+    LOCAL: t("account.local"),
+    GOOGLE: "Google",
+    KAKAO: "Kakao",
+    NAVER: "Naver",
+  };
+
   return (
     <div className="account-form">
 
       {/* 프로필 */}
       <section className="account-card">
-        <h3>프로필</h3>
+        <h3>{t("account.profile")}</h3>
         <div className="account-profile">
           <div className="account-avatar-wrap">
             {profileImage ? (
@@ -42,7 +44,7 @@ const Account = ({
               <button
                 type="button"
                 className="account-avatar-remove"
-                aria-label="사진 삭제"
+                aria-label = {t("account.removePhoto")}
                 disabled = {isSaving}
                 onClick = {handleRemovePhoto}
               >
@@ -54,7 +56,7 @@ const Account = ({
             <div className="account-profile-id">{account?.userId}</div>
             <div className="account-profile-mail">{account?.mailAddress}</div>
             <div className="account-profile-provider">
-              {PROVIDER_LABEL[account?.authProvider] ?? account?.authProvider}
+              {providerLabel[account?.authProvider] ?? account?.authProvider}
             </div>
           </div>
         </div>
@@ -67,7 +69,7 @@ const Account = ({
             className="account-photo-button"
             disabled = {isSaving}
           >
-            사진 변경
+            {t("account.changePhoto")}
           </Button>
           <Form.Control
             id="profile-image"
@@ -85,15 +87,15 @@ const Account = ({
             }}
           />
           <Button type="button" variant="primary" disabled = {isSaving} onClick = {handleSave}>
-            {isSaving ? "저장 중…" : "저장"}
+            {isSaving ? t("common.saving") : t("common.save")}
           </Button>
         </div>
       </section>
 
       {/* 탈퇴 */}
       <section className="account-card account-withdraw">
-        <h3>탈퇴</h3>
-        <p>탈퇴하면 계정과 메일함이 삭제됩니다.</p>
+        <h3>{t("account.withdraw")}</h3>
+        <p>{t("account.withdrawHint")}</p>
         <Button
           type="button"
           variant="outline-danger"
@@ -101,7 +103,7 @@ const Account = ({
           disabled = {isWithdrawing}
           onClick = {handleWithdraw}
         >
-          {isWithdrawing ? "탈퇴 중…" : "탈퇴"}
+          {isWithdrawing ? t("account.withdrawing") : t("account.withdraw")}
         </Button>
       </section>
     </div>

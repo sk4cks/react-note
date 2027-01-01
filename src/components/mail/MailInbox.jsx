@@ -1,6 +1,8 @@
 /** 아래로 내리면 이어 불러오는 메일 목록. */
 import { Alert, Button, Form, ListGroup, OverlayTrigger, Spinner, Tooltip } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
 import { formatMailDate, formatScheduleDate } from "../../temp_data/mailData";
+import { translateLocaleCode } from "../../utils/apiError";
 
 /** 휴지통에서 편지함으로 되돌리는 목록 줄 복원 아이콘. */
 const RestoreIcon = () => {
@@ -45,10 +47,12 @@ const MailInbox = ({
   hasMore, // 다음 페이지 있음
   loadingMore, // 다음 페이지 조회 중
 }) => {
+  const { t } = useTranslation();
+
   if (loading) {
     return (
       <div className="text-center py-5">
-        <Spinner animation="border" size="sm" /> 메일 불러오는 중...
+        <Spinner animation="border" size="sm" /> {t("inbox.loading")}
       </div>
     );
   }
@@ -56,10 +60,10 @@ const MailInbox = ({
   if (error === "google") {
     return (
       <Alert variant="warning">
-        Gmail 연동이 필요합니다. Google 계정으로 다시 로그인해 주세요.
+        {t("inbox.google")}
         <div className="mt-2">
           <button type="button" className="btn btn-sm btn-primary" onClick = {onGoogleLogin}>
-            Google로 로그인
+            {t("inbox.googleLogin")}
           </button>
         </div>
       </Alert>
@@ -67,11 +71,11 @@ const MailInbox = ({
   }
 
   if (error === "generic") {
-    return <Alert variant="danger">메일을 불러오지 못했습니다.</Alert>;
+    return <Alert variant="danger">{t("inbox.loadFailed")}</Alert>;
   }
 
   if (messages.length === 0) {
-    return <p className="text-muted text-center py-5">메일이 없습니다.</p>;
+    return <p className="text-muted text-center py-5">{t("inbox.empty")}</p>;
   }
 
   const allSelected = selectedIds.length > 0 && selectedIds.length === messages.length;
@@ -82,12 +86,12 @@ const MailInbox = ({
       {/* 삭제·복원 실패 */}
       {error === "delete" && (
         <Alert variant="danger" className="mb-2">
-          메일을 삭제하지 못했습니다.
+          {t("inbox.deleteFailed")}
         </Alert>
       )}
       {error === "restore" && (
         <Alert variant="danger" className="mb-2">
-          메일을 되돌리지 못했습니다.
+          {t("inbox.restoreFailed")}
         </Alert>
       )}
 
@@ -97,8 +101,8 @@ const MailInbox = ({
           className="mail-select-check"
           checked = {allSelected}
           onChange = {onToggleAll}
-          aria-label="전체 선택"
-          label = {selectedIds.length > 0 ? `${selectedIds.length}개 선택` : "전체 선택"}
+          aria-label = {t("inbox.selectAll")}
+          label = {selectedIds.length > 0 ? t("inbox.selected", { count: selectedIds.length }) : t("inbox.selectAll")}
         />
         {selectedIds.length > 0 && folder === "trash" && (
           <Button
@@ -108,7 +112,7 @@ const MailInbox = ({
             disabled = {deleting}
             onClick = {onRestoreSelected}
           >
-            선택 복원
+            {t("inbox.restoreSelected")}
           </Button>
         )}
         {selectedIds.length > 0 && (
@@ -119,7 +123,7 @@ const MailInbox = ({
             disabled = {deleting}
             onClick = {onDeleteSelected}
           >
-            {folder === "trash" ? "선택 완전 삭제" : "선택 삭제"}
+            {folder === "trash" ? t("inbox.deleteSelectedForever") : t("inbox.deleteSelected")}
           </Button>
         )}
       </div>
@@ -137,7 +141,7 @@ const MailInbox = ({
               <Form.Check
                 className="mail-select-check mt-1"
                 checked = {selectedIds.includes(msg.id)}
-                aria-label="메일 선택"
+                aria-label = {t("inbox.selectMail")}
                 onClick = {(event) => event.stopPropagation()}
                 onChange = {() => onToggle(msg.id)}
               />
@@ -145,7 +149,7 @@ const MailInbox = ({
                 <div className="d-flex justify-content-between align-items-center gap-2">
                   <span className="mail-from text-truncate">
                     {folder === "sent" || folder === "draft" || folder === "scheduled"
-                      ? (msg.to?.trim() || "받는 사람 없음")
+                      ? (msg.to?.trim() || t("inbox.noRecipient"))
                       : msg.from}
                   </span>
                   <div className="mail-list-aside">
@@ -158,14 +162,14 @@ const MailInbox = ({
                         container = {document.body}
                         popperConfig = {{ strategy: "fixed" }}
                         delay = {{ show: 200, hide: 0 }}
-                        overlay = {<Tooltip>원래 편지함으로 복원</Tooltip>}
+                        overlay = {<Tooltip>{t("inbox.restore")}</Tooltip>}
                       >
                         <Button
                           type="button"
                           variant="link"
                           size="sm"
                           className="mail-row-restore"
-                          aria-label="원래 편지함으로 복원"
+                          aria-label = {t("inbox.restore")}
                           disabled = {deleting}
                           onClick = {(event) => {
                             event.stopPropagation();
@@ -181,14 +185,14 @@ const MailInbox = ({
                       container = {document.body}
                       popperConfig = {{ strategy: "fixed" }}
                       delay = {{ show: 200, hide: 0 }}
-                      overlay = {<Tooltip>{folder === "trash" ? "완전히 삭제" : "삭제"}</Tooltip>}
+                      overlay = {<Tooltip>{folder === "trash" ? t("inbox.deleteForever") : t("common.delete")}</Tooltip>}
                     >
                       <Button
                         type="button"
                         variant="link"
                         size="sm"
                         className="mail-row-delete"
-                        aria-label = {folder === "trash" ? "완전히 삭제" : "삭제"}
+                        aria-label = {folder === "trash" ? t("inbox.deleteForever") : t("common.delete")}
                         disabled = {deleting}
                         onClick = {(event) => {
                           event.stopPropagation();
@@ -202,7 +206,9 @@ const MailInbox = ({
                 </div>
                 <div className="mail-subject text-truncate">{msg.subject}</div>
                 <div className="mail-preview text-muted text-truncate small">
-                  {msg.preview}
+                  {folder === "scheduled" && msg.localeCode
+                    ? translateLocaleCode(msg.localeCode, msg.localeArgs)
+                    : msg.preview}
                 </div>
               </div>
             </div>

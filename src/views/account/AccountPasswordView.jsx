@@ -3,35 +3,13 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API } from "@/api";
 import AccountPassword from "../../components/account/AccountPassword";
-import { isPasswordAllowed, passwordRuleMessage } from "../../utils/passwordRule";
+import { isPasswordAllowed, passwordRuleMessage } from "../../utils/userRule";
+import i18n from "../../i18n";
+import { apiErrorMessage } from "../../utils/apiError";
 
 /** 저장 실패 응답에서 사용자가 볼 문구 조회. */
 const accountErrorMessage = (error) => {
-  const data = error.response?.data;
-
-  if (data?.message) {
-    return data.message;
-  }
-
-  const fieldMessage = data?.errors && Object.values(data.errors).find((value) => value);
-
-  if (fieldMessage) {
-    return fieldMessage;
-  }
-
-  if (data?.code === "INVALID_CREDENTIALS") {
-    return "현재 비밀번호가 올바르지 않습니다.";
-  }
-
-  if (data?.code === "MAILCOW_ERROR") {
-    return "메일함 비밀번호를 바꾸지 못했습니다.";
-  }
-
-  if (!error.response) {
-    return "서버에 연결하지 못했습니다.";
-  }
-
-  return "저장에 실패했습니다.";
+  return apiErrorMessage(error, "account.saveFailed");
 };
 
 const AccountPasswordView = () => {
@@ -63,7 +41,7 @@ const AccountPasswordView = () => {
       .catch((error) => {
         if (!cancelled) {
           console.error(error);
-          alert("계정 정보를 불러오지 못했습니다.");
+          alert(i18n.t("account.loadFailed"));
         }
       });
 
@@ -75,33 +53,33 @@ const AccountPasswordView = () => {
   /** 비밀번호 칸, 규칙, 확인 일치 검사. */
   const validatePasswordForm = () => {
     if (!currentPassword && !newPassword && !confirmPassword) {
-      alert("변경된 내용이 없습니다.");
+      alert(i18n.t("account.noChange"));
       return false;
     }
 
     // 세 칸이 비었는지 먼저 확인.
     if (!currentPassword.trim()) {
-      alert("현재 비밀번호를 입력해 주세요.");
+      alert(i18n.t("account.needCurrentPassword"));
       return false;
     }
 
     if (!newPassword.trim()) {
-      alert("새 비밀번호를 입력해 주세요.");
+      alert(i18n.t("account.needNewPassword"));
       return false;
     }
 
     if (!confirmPassword.trim()) {
-      alert("새 비밀번호 확인을 입력해 주세요.");
+      alert(i18n.t("account.needNewPasswordConfirm"));
       return false;
     }
 
     if (!isPasswordAllowed(newPassword)) {
-      alert(passwordRuleMessage);
+      alert(passwordRuleMessage());
       return false;
     }
 
     if (newPassword !== confirmPassword) {
-      alert("새 비밀번호가 일치하지 않습니다.");
+      alert(i18n.t("account.newPasswordMismatch"));
       return false;
     }
 
@@ -129,7 +107,7 @@ const AccountPasswordView = () => {
       setIsSaving(false);
     }
 
-    if (!window.confirm("저장하시겠습니까?")) {
+    if (!window.confirm(i18n.t("account.saveConfirm"))) {
       return;
     }
 
@@ -140,7 +118,7 @@ const AccountPasswordView = () => {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      alert("저장했습니다.");
+      alert(i18n.t("account.saved"));
 
     } catch (error) {
       console.error(error);

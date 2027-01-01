@@ -94,7 +94,8 @@ httpClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
     const isUnauthorized = error.response?.status === 401;
-    const isWrongPassword = error.response?.data?.code === "INVALID_CREDENTIALS";
+    const code = error.response?.data?.code;
+    const isWrongPassword = code === "INVALID_CREDENTIALS" || code === "LOGIN_FAILED";
     const isRefreshCall = originalRequest?.url?.includes("/api/auth/refresh");
     const isAuthLogin = originalRequest?.url?.includes("/api/auth/login");
     const isAuthToken = originalRequest?.url?.includes("/api/auth/token");

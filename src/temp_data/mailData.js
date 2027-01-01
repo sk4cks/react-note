@@ -1,3 +1,5 @@
+import { dateLocale } from "../i18n";
+
 export const mailFolders = [
   { id: "inbox", label: "받은편지함" },
   { id: "sent", label: "보낸편지함" },
@@ -122,14 +124,14 @@ export const formatMailDate = (isoString) => {
   const now = new Date();
   const isToday = date.toDateString() === now.toDateString();
   if (isToday) {
-    return date.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
   }
-  return date.toLocaleDateString("ko-KR", { month: "short", day: "numeric" });
+  return date.toLocaleDateString(dateLocale(), { month: "short", day: "numeric" });
 };
 
 /** 예약 시각을 월·일·시각까지 보이는 글. */
 export const formatScheduleDate = (isoString) => {
-  return new Date(isoString).toLocaleString("ko-KR", {
+  return new Date(isoString).toLocaleString(dateLocale(), {
     month: "short",
     day: "numeric",
     hour: "2-digit",

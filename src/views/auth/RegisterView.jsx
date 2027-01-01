@@ -3,8 +3,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API } from "@/api";
 import Register from "../../components/auth/Register";
-import { isPasswordAllowed, passwordRuleMessage } from "../../utils/passwordRule";
-import { validateUserIdFormat } from "../../utils/userIdRule";
+import { isPasswordAllowed, passwordRuleMessage, validateUserIdFormat } from "../../utils/userRule";
+import i18n from "../../i18n";
+import { apiErrorMessage } from "../../utils/apiError";
 
 /**
  * 아이디 중복확인 결과.
@@ -56,16 +57,15 @@ const RegisterView = () => {
         userId,
       });
       if (available) {
-        alert("사용 가능한 아이디입니다.");
+        alert(i18n.t("register.idAvailable"));
       } else {
-        alert("이미 사용 중인 아이디입니다.");
+        alert(i18n.t("register.idTaken"));
       }
 
     } catch (error) {
       console.error(error);
       setUserIdCheck(IDLE_USER_ID_CHECK);
-      const message = error.response?.data?.message;
-      alert(message || "중복 확인에 실패했습니다.");
+      alert(apiErrorMessage(error, "register.checkFailed"));
 
     } finally {
       setIsChecking(false);
@@ -82,22 +82,22 @@ const RegisterView = () => {
     }
 
     if (userIdCheck.status !== "available" || userIdCheck.userId !== userId) {
-      alert("아이디 중복 확인을 먼저 해 주세요.");
+      alert(i18n.t("register.needCheck"));
       return false;
     }
 
     if (!password) {
-      alert("비밀번호를 입력해 주세요.");
+      alert(i18n.t("register.needPassword"));
       return false;
     }
 
     if (!isPasswordAllowed(password)) {
-      alert(passwordRuleMessage);
+      alert(passwordRuleMessage());
       return false;
     }
 
     if (password !== passwordConfirm) {
-      alert("비밀번호가 일치하지 않습니다.");
+      alert(i18n.t("register.passwordMismatch"));
       return false;
     }
 
@@ -119,23 +119,20 @@ const RegisterView = () => {
       const mailAddress = response.data?.mailAddress;
       alert(
         mailAddress
-          ? `가입 완료! 메일 주소: ${mailAddress}`
-          : "가입이 완료되었습니다. 로그인해 주세요."
+          ? i18n.t("register.doneWithMail", { mailAddress })
+          : i18n.t("register.done")
       );
       navigate("/login");
 
     } catch (error) {
       console.error(error);
       const status = error.response?.status;
-      const message = error.response?.data?.message;
       if (status === 409) {
         // 가입 사이에 아이디가 선점되면 다시 하게 하는 중복확인.
         setUserIdCheck({ status: "taken", userId });
-        alert("이미 사용 중인 아이디입니다.");
-      } else if (message) {
-        alert(message);
+        alert(i18n.t("register.idTaken"));
       } else {
-        alert("회원가입에 실패했습니다.");
+        alert(apiErrorMessage(error, "register.failed"));
       }
 
     } finally {

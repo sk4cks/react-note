@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { API } from "@/api";
 import AccountSignatures from "../../components/account/AccountSignatures";
 import { normalizeSignature, signatureToEditorHtml } from "../../utils/mailSignature";
+import i18n from "../../i18n";
+import { apiErrorMessage } from "../../utils/apiError";
 
 /** 서버 서명 목록을 화면 목록으로 변환. */
 const toSignatureItems = (items) => (items ?? []).map((item) => ({
@@ -43,7 +45,7 @@ const AccountSignaturesView = () => {
       .catch((error) => {
         if (!cancelled) {
           console.error(error);
-          alert("서명을 불러오지 못했습니다.");
+          alert(i18n.t("signature.loadFailed"));
         }
       });
 
@@ -55,19 +57,19 @@ const AccountSignaturesView = () => {
   /** 서명 추가. 사용 중인 서명이 없으면 새 서명을 사용으로 지정. */
   const handleAddSignature = () => {
     if (signatures.length >= 10) {
-      alert("서명은 10개까지 추가할 수 있습니다.");
+      alert(i18n.t("signature.addLimit"));
       return;
     }
 
     const key = `new-${Date.now()}`;
     const active = !signatures.some((item) => item.active);
-    setSignatures((prev) => [...prev, { key, name: "서명", body: "", active }]);
+    setSignatures((prev) => [...prev, { key, name: i18n.t("signature.defaultName"), body: "", active }]);
     setEditingKey(key);
   };
 
   /** 편집 중인 서명 삭제. */
   const handleRemoveSignature = (key) => {
-    if (!window.confirm("이 서명을 삭제할까요?")) {
+    if (!window.confirm(i18n.t("signature.deleteConfirm"))) {
       return;
     }
 
@@ -107,22 +109,22 @@ const AccountSignaturesView = () => {
   /** 서명 변경 여부, 이름, 본문, 길이 검사. */
   const validateSignatureForm = () => {
     if (signatureSnapshot(signatures) === signatureSnapshot(savedSignatures)) {
-      alert("변경된 내용이 없습니다.");
+      alert(i18n.t("account.noChange"));
       return false;
     }
 
     if (signatures.some((item) => !item.name.trim())) {
-      alert("서명 이름을 입력해 주세요.");
+      alert(i18n.t("signature.needName"));
       return false;
     }
 
     if (signatures.some((item) => !item.body)) {
-      alert("서명을 입력해 주세요.");
+      alert(i18n.t("signature.needBody"));
       return false;
     }
 
     if (signatures.some((item) => item.body.length > 200000)) {
-      alert("서명이 너무 깁니다.");
+      alert(i18n.t("signature.tooLong"));
       return false;
     }
 
@@ -135,7 +137,7 @@ const AccountSignaturesView = () => {
       return;
     }
 
-    if (!window.confirm("저장하시겠습니까?")) {
+    if (!window.confirm(i18n.t("account.saveConfirm"))) {
       return;
     }
 
@@ -153,11 +155,11 @@ const AccountSignaturesView = () => {
       setSignatures(nextSignatures);
       setSavedSignatures(nextSignatures);
       setEditingKey(nextSignatures.find((item) => item.active)?.key ?? nextSignatures[0]?.key ?? null);
-      alert("저장했습니다.");
+      alert(i18n.t("account.saved"));
 
     } catch (error) {
       console.error(error);
-      alert(error.response?.data?.message || "저장에 실패했습니다.");
+      alert(apiErrorMessage(error, "account.saveFailed"));
 
     } finally {
       setIsSaving(false);

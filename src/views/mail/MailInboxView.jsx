@@ -4,6 +4,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { API } from "@/api";
 import { startSnsLogin } from "@/oauth/snsLogin";
 import MailInbox from "../../components/mail/MailInbox";
+import i18n from "../../i18n";
+import { apiErrorMessage } from "../../utils/apiError";
 
 const MailInboxView = () => {
   const navigate = useNavigate();
@@ -81,20 +83,20 @@ const MailInboxView = () => {
       return;
     }
 
-    let confirmMessage = "삭제하시겠습니까?";
+    let confirmMessage = i18n.t("inbox.confirmDelete");
 
     if (folder === "trash") {
       confirmMessage =
         ids.length === 1
-          ? "휴지통에서 완전히 삭제할까요? 되돌릴 수 없습니다."
-          : `선택한 ${ids.length}통을 휴지통에서 완전히 삭제할까요? 되돌릴 수 없습니다.`;
+          ? i18n.t("inbox.confirmTrash")
+          : i18n.t("inbox.confirmTrashMany", { count: ids.length });
     } else if (folder === "scheduled") {
       confirmMessage =
         ids.length === 1
-          ? "예약을 취소하고 휴지통으로 옮길까요?"
-          : `선택한 ${ids.length}통의 예약을 취소하고 휴지통으로 옮길까요?`;
+          ? i18n.t("inbox.confirmScheduleDelete")
+          : i18n.t("inbox.confirmScheduleDeleteMany", { count: ids.length });
     } else if (ids.length > 1) {
-      confirmMessage = `선택한 ${ids.length}통을 삭제하시겠습니까?`;
+      confirmMessage = i18n.t("inbox.confirmDeleteMany", { count: ids.length });
     }
 
     if (!window.confirm(confirmMessage)) {
@@ -114,10 +116,8 @@ const MailInboxView = () => {
       });
 
     } catch (err) {
-      const message = err.response?.data?.message;
-
-      if (folder === "scheduled" && message) {
-        alert(message);
+      if (folder === "scheduled") {
+        alert(apiErrorMessage(err, "inbox.deleteFailed"));
       }
 
       setError("delete");
@@ -135,8 +135,8 @@ const MailInboxView = () => {
 
     const confirmMessage =
       ids.length === 1
-        ? "복원하시겠습니까?"
-        : `선택한 ${ids.length}통을 복원하시겠습니까?`;
+        ? i18n.t("inbox.confirmRestore")
+        : i18n.t("inbox.confirmRestoreMany", { count: ids.length });
 
     if (!window.confirm(confirmMessage)) {
       return;
